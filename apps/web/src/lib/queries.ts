@@ -129,3 +129,24 @@ export function useDeleteExpense() {
     onSuccess: () => invalidateMoney(qc),
   });
 }
+
+export function useMonthlySummary(year: number, month: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["summary", "monthly", year, month],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/expenses/summary/monthly", { params: { query: { year, month } } }),
+      ),
+  });
+}
+
+export function useYearlySummary(year: number, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["summary", "yearly", year],
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/expenses/summary/yearly", { params: { query: { year } } })),
+    enabled,
+  });
+}

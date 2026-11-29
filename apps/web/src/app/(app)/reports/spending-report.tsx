@@ -1,0 +1,148 @@
+"use client";
+
+import { useState } from "react";
+import { Bar } from "@/components/bar";
+import { Button, Card, ErrorMessage, cx } from "@/components/ui";
+import type { Schemas } from "@/lib/api/client";
+import { formatMoney, monthLabel, monthName, toISODate } from "@/lib/format";
+import { useMonthlySummary, useYearlySummary } from "@/lib/queries";
+
+type View = "month" | "year";
+
+export function SpendingReport({ today = toISODate() }: { today?: string }) {
+  const [thisYear, thisMonth] = today.split("-").map(Number);
+  const [view, setView] = useState<View>("month");
+  const [year, setYear] = useState(thisYear);
+  const [month, setMonth] = useState(thisMonth);
+
+  const monthly = useMonthlySummary(year, month);
+  const yearly = useYearlySummary(year, view === "year");
+  const summary = view === "month" ? monthly : yearly;
+
+  const atLatest = view === "month" ? year === thisYear && month === thisMonth : year === thisYear;
+  const period = view === "month" ? "month" : "year";
+
+  function shift(delta: number) {
+    if (view === "year") return setYear(year + delta);
+    const d = new Date(year, month - 1 + delta, 1);
+    setYear(d.getFullYear());
+    setMonth(d.getMonth() + 1);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div role="tablist" aria-label="Report period" className="flex gap-1">
+        {(["month", "year"] as const).map((v) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={view === v}
+            onClick={() => setView(v)}
+            className={cx(
+              "rounded-lg px-4 py-2 text-sm font-medium",
+              view === v
+                ? "bg-emerald-600 text-white"
+                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
+            )}
+          >
+            {v === "month" ? "Month" : "Year"}
+          </button>
+        ))}
+      </div>
+
+      <Card>
+        <div className="flex items-center justify-between gap-2">
+          <Button variant="ghost" aria-label={`Previous ${period}`} onClick={() => shift(-1)}>
+            ←
+          </Button>
+          <div className="text-center">
+            <h2 className="font-semibold">
+              {view === "month" ? monthLabel(year, month) : String(year)}
+            </h2>
+            {summary.data && <p className="text-2xl font-bold">{formatMoney(summary.data.total)}</p>}
+          </div>
+          <Button
+            variant="ghost"
+            aria-label={`Next ${period}`}
+            disabled={atLatest}
+            onClick={() => shift(1)}
+          >
+            →
+          </Button>
+        </div>
+      </Card>
+
+      {summary.isPending ? (
+        <p className="text-sm text-zinc-500">Loading…</p>
+      ) : summary.isError ? (
+        <ErrorMessage error={summary.error} />
+      ) : (
+        <>
+          {view === "year" && yearly.data && <MonthBars months={yearly.data.by_month} />}
+          <CategoryBreakdown total={summary.data.total} categories={summary.data.by_category} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function CategoryBreakdown({
+  total,
+  categories,
+}: {
+  total: string;
+  categories: Schemas["CategoryTotal"][];
+}) {
+  if (categories.length === 0) {
+    return <p className="text-sm text-zinc-500">No spending in this period.</p>;
+  }
+  const grand = Number(total);
+  const max = Math.max(...categories.map((c) => Number(c.total)));
+  return (
+    <Card>
+      <h2 className="mb-3 font-semibold">By category</h2>
+      <ul aria-label="By category" className="flex flex-col gap-4">
+        {categories.map((c) => (
+          <li key={c.category_id} className="flex flex-col gap-1">
+            <div className="flex justify-between text-sm">
+              <span className="font-medium">{c.name}</span>
+              <span>
+                {formatMoney(c.total)}{" "}
+                <span className="text-zinc-500">{Math.round((Number(c.total) / grand) * 100)}%</span>
+              </span>
+            </div>
+            <Bar value={Number(c.total)} max={max} />
+            {c.subcategories.length > 0 && (
+              <ul className="mt-1 flex flex-col gap-0.5 pl-3 text-sm text-zinc-600 dark:text-zinc-400">
+                {c.subcategories.map((s) => (
+                  <li key={s.category_id} className="flex justify-between">
+                    <span>{s.name}</span>
+                    <span>{formatMoney(s.total)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function MonthBars({ months }: { months: Schemas["MonthTotal"][] }) {
+  const max = Math.max(...months.map((m) => Number(m.total)));
+  return (
+    <Card>
+      <h2 className="mb-3 font-semibold">By month</h2>
+      <ul aria-label="By month" className="flex flex-col gap-2">
+        {months.map((m) => (
+          <li key={m.month} className="grid grid-cols-[3rem_1fr_7rem] items-center gap-3 text-sm">
+            <span>{monthName(m.month)}</span>
+            <Bar value={Number(m.total)} max={max} />
+            <span className="text-right">{formatMoney(m.total)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
