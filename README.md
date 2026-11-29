@@ -49,6 +49,7 @@ uv run ruff check . && uv run ruff format .
 | `GET /v1/foods` | Food catalogue (`diet`, `q` filters) |
 | `POST/DELETE /v1/food-logs` | Log what you ate |
 | `GET /v1/protein/day` | Target, consumed, remaining and suggested food combo |
+| `GET /v1/calendar` | Protein and spending for every day of a month (`null` = not logged) |
 
 Money and protein values are returned as decimal **strings** (`"120.50"`) to avoid float rounding.
 
@@ -67,7 +68,8 @@ pnpm lint && pnpm typecheck && pnpm build
 |---|---|
 | `/` | Landing page |
 | `/login` | Log in / sign up (Supabase email + password) |
-| `/today` | Protein progress, spent today and this month |
+| `/today` | Next action, protein maths (target − eaten = left), spent today and this month |
+| `/calendar` | Month heatmap of protein and spending; day view; swipe between dates |
 | `/protein` | Log food in servings, see suggestions |
 | `/expenses` | Add and delete expenses, browse by month |
 | `/reports` | Monthly and yearly breakdown by category |
@@ -79,6 +81,14 @@ After changing the API, refresh the typed client:
 (cd apps/api && uv run python scripts/export_openapi.py > ../web/openapi.json)
 (cd apps/web && pnpm gen:api)
 ```
+
+### Design system
+
+- Colours are semantic tokens in `src/app/globals.css` (light + dark). `src/styles/contrast.test.ts`
+  fails if any text/background pair drops below WCAG 2.2 contrast.
+- Font: Mukta (Latin + Devanagari for Hindi later), self-hosted via `next/font`, tabular digits.
+- Phones get a bottom tab bar (Today · Calendar · + · Reports · More); tablets and up get top navigation.
+- Status never relies on colour alone: every coloured state has a label, sign or icon.
 
 ## GitHub Actions
 
