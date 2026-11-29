@@ -14,6 +14,10 @@ const NAV = [
   { href: "/settings", label: "Settings" },
 ] as const;
 
+/**
+ * Always renders the page so Next.js can prerender and validate it. The page
+ * itself stays empty until signed in, because every query waits for the session.
+ */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
@@ -22,10 +26,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
-
-  if (loading || !user) {
-    return <p className="p-6 text-sm text-zinc-500">Loading…</p>;
-  }
 
   return (
     <div className="flex flex-1 flex-col">
@@ -51,15 +51,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <Button
-            variant="ghost"
-            onClick={async () => {
-              await signOut();
-              router.replace("/login");
-            }}
-          >
-            Log out
-          </Button>
+          {user && (
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                await signOut();
+                router.replace("/login");
+              }}
+            >
+              Log out
+            </Button>
+          )}
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">{children}</main>

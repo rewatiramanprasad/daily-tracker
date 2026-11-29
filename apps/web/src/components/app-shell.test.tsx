@@ -5,17 +5,24 @@ import { navigation, router } from "@/test/router";
 import { AppShell } from "./app-shell";
 
 describe("AppShell", () => {
-  it("redirects logged-out visitors to login and hides the page", async () => {
-    renderWithProviders(<AppShell>secret page</AppShell>, fakeAuth({ email: null }));
+  it("redirects logged-out visitors to login", async () => {
+    renderWithProviders(<AppShell>page</AppShell>, fakeAuth({ email: null }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
-    expect(screen.queryByText("secret page")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /log out/i })).not.toBeInTheDocument();
   });
 
-  it("waits while the session is loading", () => {
-    renderWithProviders(<AppShell>secret page</AppShell>, fakeAuth({ loading: true }));
-    expect(screen.getByText(/loading/i)).toBeInTheDocument();
-    expect(screen.queryByText("secret page")).not.toBeInTheDocument();
+  it("does not redirect while the session is still loading", () => {
+    renderWithProviders(<AppShell>page</AppShell>, fakeAuth({ loading: true }));
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  // Next.js prerenders pages before login is known, and must see the page
+  // segment to validate instant navigation. Pages protect their data by
+  // only calling the API once signed in (see queries.test.tsx).
+  it("always renders the page segment, even while the session loads", () => {
+    renderWithProviders(<AppShell>page content</AppShell>, fakeAuth({ loading: true }));
+    expect(screen.getByText("page content")).toBeInTheDocument();
+    expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
 
   it("shows the page and navigation to a logged-in user", () => {

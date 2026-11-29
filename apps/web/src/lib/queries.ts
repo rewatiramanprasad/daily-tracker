@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { useApi } from "@/lib/api/use-api";
+import { useAuth } from "@/lib/auth";
 
 export const keys = {
   me: ["me"] as const,
@@ -12,9 +13,17 @@ export const keys = {
   expenses: (from: string, to: string) => ["expenses", from, to] as const,
 };
 
+/** Queries only run once we know who is signed in, so no request goes out without a token. */
+function useSignedIn() {
+  const { user, loading } = useAuth();
+  return !loading && user !== null;
+}
+
 export function useProfile() {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
+    enabled: signedIn,
     queryKey: keys.me,
     queryFn: async () => unwrap(await api.GET("/v1/me")),
   });
@@ -36,17 +45,20 @@ export function useUpdateProfile() {
 
 export function useFoods(diet: Schemas["DietType"] | undefined) {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
     queryKey: keys.foods(diet),
     queryFn: async () => unwrap(await api.GET("/v1/foods", { params: { query: { diet } } })),
-    enabled: diet !== undefined,
+    enabled: signedIn && diet !== undefined,
     staleTime: Infinity, // the catalogue rarely changes
   });
 }
 
 export function useProteinDay(date: string) {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
+    enabled: signedIn,
     queryKey: keys.proteinDay(date),
     queryFn: async () =>
       unwrap(await api.GET("/v1/protein/day", { params: { query: { date } } })),
@@ -75,7 +87,9 @@ export function useDeleteFoodLog(date: string) {
 
 export function useCategories() {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
+    enabled: signedIn,
     queryKey: keys.categories,
     queryFn: async () => unwrap(await api.GET("/v1/categories")),
   });
@@ -93,7 +107,9 @@ export function categoryLabels(tree: Schemas["CategoryOut"][]): Map<string, stri
 
 export function useExpenses(from: string, to: string) {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
+    enabled: signedIn,
     queryKey: keys.expenses(from, to),
     queryFn: async () =>
       unwrap(await api.GET("/v1/expenses", { params: { query: { from, to } } })),
@@ -132,7 +148,9 @@ export function useDeleteExpense() {
 
 export function useMonthlySummary(year: number, month: number) {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
+    enabled: signedIn,
     queryKey: ["summary", "monthly", year, month],
     queryFn: async () =>
       unwrap(
@@ -143,10 +161,11 @@ export function useMonthlySummary(year: number, month: number) {
 
 export function useYearlySummary(year: number, enabled = true) {
   const api = useApi();
+  const signedIn = useSignedIn();
   return useQuery({
     queryKey: ["summary", "yearly", year],
     queryFn: async () =>
       unwrap(await api.GET("/v1/expenses/summary/yearly", { params: { query: { year } } })),
-    enabled,
+    enabled: signedIn && enabled,
   });
 }
