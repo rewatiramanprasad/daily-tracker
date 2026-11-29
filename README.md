@@ -5,7 +5,7 @@ A SaaS app for daily life tracking: a protein planner and an expense tracker. A 
 ```
 apps/
   api/      FastAPI + SQLModel + Alembic → Supabase Postgres   (active)
-  web/      Next.js 16 + Tailwind CSS v4                       (next)
+  web/      Next.js 16 + Tailwind CSS v4 + TanStack Query      (active)
   mobile/   Expo, scaffolded only                              (later)
 ```
 
@@ -52,9 +52,37 @@ uv run ruff check . && uv run ruff format .
 
 Money and protein values are returned as decimal **strings** (`"120.50"`) to avoid float rounding.
 
+## Web
+
+```bash
+cd apps/web
+cp .env.example .env.local    # API URL + Supabase URL and anon key
+pnpm install
+pnpm dev                      # http://localhost:3000
+pnpm test                     # Vitest + Testing Library, MSW fakes the API
+pnpm lint && pnpm typecheck && pnpm build
+```
+
+| Page | What it does |
+|---|---|
+| `/` | Landing page |
+| `/login` | Log in / sign up (Supabase email + password) |
+| `/today` | Protein progress, spent today and this month |
+| `/protein` | Log food in servings, see suggestions |
+| `/expenses` | Add and delete expenses, browse by month |
+| `/reports` | Monthly and yearly breakdown by category |
+| `/settings` | Weight, protein goal, diet |
+
+After changing the API, refresh the typed client:
+
+```bash
+(cd apps/api && uv run python scripts/export_openapi.py > ../web/openapi.json)
+(cd apps/web && pnpm gen:api)
+```
+
 ## GitHub Actions
 
 - `api-ci.yml`: lint and tests when `apps/api` changes
-- `web-ci.yml`: lint and build when `apps/web` changes
+- `web-ci.yml`: lint, typecheck, tests and build when `apps/web` changes
 - `supabase-keepalive.yml`: daily ping so the free Supabase project doesn't pause.
   Needs the repo secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
