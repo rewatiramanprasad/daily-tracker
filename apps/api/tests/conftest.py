@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 import pytest
 from fastapi import Request
@@ -11,6 +12,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.auth import AuthUser, get_current_user
 from app.db import get_session
 from app.main import app
+from app.models import Food
+from app.seed import FOODS
 
 USERS = {
     "a": AuthUser(id=uuid.UUID(int=1), email="a@test.dev"),
@@ -25,8 +28,27 @@ async def engine():
     )
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+    async with AsyncSession(engine) as session:
+        session.add_all(
+            Food(
+                name=n,
+                protein_per_100g=Decimal(str(p)),
+                calories_per_100g=Decimal(str(k)),
+                diet_type=d,
+                serving_g=g,
+                serving_label=label,
+            )
+            for n, p, k, d, g, label in FOODS
+        )
+        await session.commit()
     yield engine
     await engine.dispose()
+
+
+@pytest.fixture
+async def session(engine):
+    async with AsyncSession(engine, expire_on_commit=False) as s:
+        yield s
 
 
 @pytest.fixture

@@ -82,3 +82,13 @@ class YearlySummary(BaseModel):
     total: Decimal
     by_month: list[MonthTotal]
     by_category: list[CategoryTotal]
+
+
+class FoodOut(BaseModel):
+    id: int
+    name: str
+    protein_per_100g: Decimal
+    calories_per_100g: Decimal
+    diet_type: DietType
+    serving_g: int
+    serving_label: str
