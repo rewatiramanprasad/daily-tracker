@@ -130,3 +130,29 @@ async def test_monthly_summary_validates_month(client):
 
 
 # ---------- yearly summary ----------
+
+
+async def test_yearly_summary_by_month_and_category(client, sub):
+    await add(client, sub("Food", "Lunch"), 100, "2026-01-10")
+    await add(client, sub("Food", "Lunch"), 50, "2026-01-20")
+    await add(client, sub("Travel", "Fuel"), 300, "2026-11-05")
+    await add(client, sub("Travel", "Fuel"), 999, "2025-12-31")  # other year
+
+    s = (await client.get("/v1/expenses/summary/yearly", params={"year": 2026})).json()
+    assert Decimal(s["total"]) == 450
+    months = {m["month"]: Decimal(m["total"]) for m in s["by_month"]}
+    assert len(months) == 12  # every month present, zeros included
+    assert months[1] == 150
+    assert months[11] == 300
+    assert months[6] == 0
+    assert {c["name"]: Decimal(c["total"]) for c in s["by_category"]} == {
+        "Travel": 300,
+        "Food": 150,
+    }
+
+
+async def test_summaries_are_per_user(client, client_b, sub):
+    await add(client, sub("Food", "Lunch"), 100, "2026-11-10")
+    await client_b.get("/v1/me")
+    s = (await client_b.get("/v1/expenses/summary/yearly", params={"year": 2026})).json()
+    assert Decimal(s["total"]) == 0

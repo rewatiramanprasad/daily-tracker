@@ -70,3 +70,15 @@ class MonthlySummary(BaseModel):
     month: int
     total: Decimal
     by_category: list[CategoryTotal]
+
+
+class MonthTotal(BaseModel):
+    month: int
+    total: Decimal
+
+
+class YearlySummary(BaseModel):
+    year: int
+    total: Decimal
+    by_month: list[MonthTotal]
+    by_category: list[CategoryTotal]

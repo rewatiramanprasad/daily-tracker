@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import func
+from sqlalchemy import extract, func
 from sqlmodel import select
 
 from app.auth import CurrentUser
@@ -17,7 +17,9 @@ from app.schemas import (
     ExpenseCreate,
     ExpenseOut,
     MonthlySummary,
+    MonthTotal,
     SubcategoryTotal,
+    YearlySummary,
 )
 
 router = APIRouter(prefix="/v1/expenses", tags=["expenses"])
@@ -113,3 +115,25 @@ async def monthly_summary(
     by_category = await _totals_by_category(session, user.id, start, end)
     total = sum((c.total for c in by_category), ZERO)
     return MonthlySummary(year=year, month=month, total=total, by_category=by_category)
+
+
+@router.get("/summary/yearly", response_model=YearlySummary)
+async def yearly_summary(
+    session: SessionDep,
+    user: CurrentUser,
+    year: Annotated[int, Query(ge=2000, le=2100)],
+):
+    start, end = date(year, 1, 1), date(year + 1, 1, 1)
+    month_col = extract("month", Expense.spent_on)
+    month_rows = (
+        await session.exec(
+            select(month_col, func.sum(Expense.amount))
+            .where(Expense.user_id == user.id, Expense.spent_on >= start, Expense.spent_on < end)
+            .group_by(month_col)
+        )
+    ).all()
+    per_month = {int(m): Decimal(t).quantize(ZERO) for m, t in month_rows}
+    by_month = [MonthTotal(month=m, total=per_month.get(m, ZERO)) for m in range(1, 13)]
+    by_category = await _totals_by_category(session, user.id, start, end)
+    total = sum((m.total for m in by_month), ZERO)
+    return YearlySummary(year=year, total=total, by_month=by_month, by_category=by_category)
