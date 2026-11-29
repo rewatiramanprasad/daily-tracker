@@ -64,3 +64,14 @@ async def client(_app):
 async def client_b(_app):
     async with _client(_app, "b") as c:
         yield c
+
+
+@pytest.fixture
+async def categories(client) -> dict[str, dict]:
+    """Category tree of user A keyed by name, e.g. categories["Food"]["children"]["Lunch"]."""
+    res = await client.get("/v1/categories")
+    assert res.status_code == 200
+    return {
+        top["name"]: {**top, "children": {c["name"]: c for c in top["children"]}}
+        for top in res.json()
+    }

@@ -24,3 +24,10 @@ class ProfileUpdate(BaseModel):
     diet_type: DietType | None = None
     zodiac_sign: str | None = Field(default=None, max_length=20)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
+
+
+class CategoryOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    icon: str | None
+    children: list["CategoryOut"] = []
