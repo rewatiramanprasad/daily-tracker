@@ -31,3 +31,9 @@ class CategoryOut(BaseModel):
     name: str
     icon: str | None
     children: list["CategoryOut"] = []
+
+
+class CategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+    parent_id: uuid.UUID | None = None
+    icon: str | None = Field(default=None, max_length=20)
