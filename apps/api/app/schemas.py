@@ -1,0 +1,26 @@
+import uuid
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+from app.models import DietType, ProteinGoal
+
+
+class ProfileOut(BaseModel):
+    id: uuid.UUID
+    email: str | None
+    display_name: str | None
+    weight_kg: Decimal | None
+    protein_goal: ProteinGoal
+    diet_type: DietType
+    zodiac_sign: str | None
+    currency: str
+
+
+class ProfileUpdate(BaseModel):
+    display_name: str | None = Field(default=None, max_length=100)
+    weight_kg: Decimal | None = Field(default=None, gt=20, lt=400)
+    protein_goal: ProteinGoal | None = None
+    diet_type: DietType | None = None
+    zodiac_sign: str | None = Field(default=None, max_length=20)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
