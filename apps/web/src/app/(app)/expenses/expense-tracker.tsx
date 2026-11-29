@@ -17,7 +17,7 @@ import { useToday } from "@/lib/use-today";
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function ExpenseTracker({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return <Tracker today={today} />;
 }
 
@@ -49,7 +49,7 @@ function Tracker({ today }: { today: string }) {
           </Button>
           <div className="text-center">
             <h2 className="font-semibold">{monthLabel(year, month)}</h2>
-            <p className="text-sm text-zinc-500">{formatMoney(total)}</p>
+            <p className="text-sm text-muted-foreground">{formatMoney(total)}</p>
           </div>
           <Button
             variant="ghost"
@@ -62,18 +62,18 @@ function Tracker({ today }: { today: string }) {
         </div>
 
         {expenses.isPending ? (
-          <p className="text-sm text-zinc-500">Loading…</p>
+          <p className="text-sm text-muted-foreground">Loading…</p>
         ) : expenses.isError ? (
           <ErrorMessage error={expenses.error} />
         ) : expenses.data.length === 0 ? (
-          <p className="text-sm text-zinc-500">No expenses this month.</p>
+          <p className="text-sm text-muted-foreground">No expenses this month.</p>
         ) : (
-          <ul aria-label="Expenses" className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
+          <ul aria-label="Expenses" className="flex flex-col divide-y divide-border">
             {expenses.data.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                 <div>
                   <p className="font-medium">{labels.get(e.category_id) ?? "Unknown category"}</p>
-                  <p className="text-zinc-500">
+                  <p className="text-muted-foreground">
                     {e.spent_on} · {PAYMENT_MODES[e.payment_mode]}
                     {e.note ? ` · ${e.note}` : ""}
                   </p>

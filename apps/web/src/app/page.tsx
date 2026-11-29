@@ -16,13 +16,13 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-12 px-6 py-20">
       <section className="flex flex-col gap-6">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Daily Tracker</h1>
-        <p className="max-w-xl text-lg text-zinc-600 dark:text-zinc-400">
+        <p className="max-w-xl text-lg text-muted-foreground">
           One place to plan what you eat and track what you spend, every single day.
         </p>
         <div>
           <Link
             href="/login"
-            className="inline-block rounded-lg bg-emerald-600 px-5 py-3 font-medium text-white hover:bg-emerald-700"
+            className="inline-block rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90"
           >
             Get started
           </Link>
@@ -33,10 +33,10 @@ export default function Home() {
         {features.map((f) => (
           <article
             key={f.title}
-            className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800"
+            className="rounded-xl border border-border bg-card p-5"
           >
             <h2 className="font-semibold">{f.title}</h2>
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{f.body}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{f.body}</p>
           </article>
         ))}
       </section>

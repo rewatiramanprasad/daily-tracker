@@ -2,9 +2,9 @@
 export function Bar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
   return (
-    <div aria-hidden className="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+    <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
       <div
-        className="h-full rounded-full bg-emerald-600"
+        className="h-full rounded-full bg-primary"
         style={{ width: value > 0 ? `${pct}%` : 0 }}
       />
     </div>

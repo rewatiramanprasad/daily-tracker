@@ -18,7 +18,7 @@ import { useToday } from "@/lib/use-today";
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function ProteinTracker({ date: override }: { date?: string }) {
   const date = useToday(override);
-  if (!date) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (!date) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return <Tracker date={date} />;
 }
 
@@ -26,7 +26,7 @@ function Tracker({ date }: { date: string }) {
   const day = useProteinDay(date);
   const remove = useDeleteFoodLog(date);
 
-  if (day.isPending) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (day.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (day.isError) return <ErrorMessage error={day.error} />;
 
   return (
@@ -45,7 +45,7 @@ function Tracker({ date }: { date: string }) {
               <li key={s.food.id} className="flex justify-between gap-4 text-sm">
                 <span>
                   {s.food.name}{" "}
-                  <span className="text-zinc-500">
+                  <span className="text-muted-foreground">
                     {s.servings} × {s.food.serving_label}
                   </span>
                 </span>
@@ -59,14 +59,14 @@ function Tracker({ date }: { date: string }) {
       <Card>
         <h2 className="mb-3 font-semibold">Eaten today</h2>
         {day.data.logs.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nothing logged yet.</p>
+          <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
         ) : (
-          <ul aria-label="Eaten today" className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
+          <ul aria-label="Eaten today" className="flex flex-col divide-y divide-border">
             {day.data.logs.map((log) => (
               <li key={log.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                 <div>
                   <p className="font-medium">{log.food_name}</p>
-                  <p className="text-zinc-500">
+                  <p className="text-muted-foreground">
                     {MEALS[log.meal]} · {log.quantity_g} g
                   </p>
                 </div>

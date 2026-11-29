@@ -13,7 +13,7 @@ type View = "month" | "year";
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function SpendingReport({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return <Report today={today} />;
 }
 
@@ -49,8 +49,8 @@ function Report({ today }: { today: string }) {
             className={cx(
               "rounded-lg px-4 py-2 text-sm font-medium",
               view === v
-                ? "bg-emerald-600 text-white"
-                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted",
             )}
           >
             {v === "month" ? "Month" : "Year"}
@@ -81,7 +81,7 @@ function Report({ today }: { today: string }) {
       </Card>
 
       {summary.isPending ? (
-        <p className="text-sm text-zinc-500">Loading…</p>
+        <p className="text-sm text-muted-foreground">Loading…</p>
       ) : summary.isError ? (
         <ErrorMessage error={summary.error} />
       ) : (
@@ -102,7 +102,7 @@ function CategoryBreakdown({
   categories: Schemas["CategoryTotal"][];
 }) {
   if (categories.length === 0) {
-    return <p className="text-sm text-zinc-500">No spending in this period.</p>;
+    return <p className="text-sm text-muted-foreground">No spending in this period.</p>;
   }
   const grand = Number(total);
   const max = Math.max(...categories.map((c) => Number(c.total)));
@@ -116,12 +116,12 @@ function CategoryBreakdown({
               <span className="font-medium">{c.name}</span>
               <span>
                 {formatMoney(c.total)}{" "}
-                <span className="text-zinc-500">{Math.round((Number(c.total) / grand) * 100)}%</span>
+                <span className="text-muted-foreground">{Math.round((Number(c.total) / grand) * 100)}%</span>
               </span>
             </div>
             <Bar value={Number(c.total)} max={max} />
             {c.subcategories.length > 0 && (
-              <ul className="mt-1 flex flex-col gap-0.5 pl-3 text-sm text-zinc-600 dark:text-zinc-400">
+              <ul className="mt-1 flex flex-col gap-0.5 pl-3 text-sm text-muted-foreground">
                 {c.subcategories.map((s) => (
                   <li key={s.category_id} className="flex justify-between">
                     <span>{s.name}</span>

@@ -7,12 +7,12 @@ import { formatMoney } from "@/lib/format";
 import { useExpenses, useMonthlySummary, useProfile, useProteinDay } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
-const linkClass = "text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400";
+const linkClass = "text-sm font-medium text-primary hover:underline";
 
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function TodayDashboard({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return <Dashboard today={today} />;
 }
 
@@ -38,7 +38,7 @@ function Dashboard({ today }: { today: string }) {
           </Link>
         </div>
         {protein.isPending ? (
-          <p className="text-sm text-zinc-500">Loading…</p>
+          <p className="text-sm text-muted-foreground">Loading…</p>
         ) : protein.isError ? (
           <ErrorMessage error={protein.error} />
         ) : (
@@ -55,13 +55,13 @@ function Dashboard({ today }: { today: string }) {
         </div>
         <dl className="grid grid-cols-2 gap-4">
           <div>
-            <dt className="text-sm text-zinc-500">Today</dt>
+            <dt className="text-sm text-muted-foreground">Today</dt>
             <dd className="text-2xl font-bold">
               {spentToday.isPending ? "…" : formatMoney(todayTotal)}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-zinc-500">This month</dt>
+            <dt className="text-sm text-muted-foreground">This month</dt>
             <dd className="text-2xl font-bold">
               {thisMonth.data ? formatMoney(thisMonth.data.total) : "…"}
             </dd>

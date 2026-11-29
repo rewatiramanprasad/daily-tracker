@@ -8,7 +8,7 @@ import { useProfile, useUpdateProfile } from "@/lib/queries";
 
 export function SettingsForm() {
   const profile = useProfile();
-  if (profile.isPending) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (profile.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (profile.isError) return <ErrorMessage error={profile.error} />;
   return <ProfileFields initial={profile.data} />;
 }
@@ -67,7 +67,7 @@ function ProfileFields({ initial }: { initial: Schemas["ProfileOut"] }) {
       </SelectField>
       <ErrorMessage error={update.error} />
       {update.isSuccess && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-primary">
           Saved
         </p>
       )}

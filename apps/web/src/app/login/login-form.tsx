@@ -41,7 +41,7 @@ export function LoginForm() {
 
   if (confirmSent) {
     return (
-      <p role="status" className="rounded-lg bg-emerald-50 p-4 text-sm dark:bg-emerald-950">
+      <p role="status" className="rounded-lg bg-primary-soft p-4 text-sm">
         Check your email to confirm your account, then come back and log in.
       </p>
     );
