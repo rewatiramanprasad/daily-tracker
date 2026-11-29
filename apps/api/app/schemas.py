@@ -151,3 +151,22 @@ class FavoriteOut(BaseModel):
     food: FoodOut
     quantity_g: int
 
+
+class BudgetIn(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+class BudgetOut(BaseModel):
+    category_id: uuid.UUID
+    name: str
+    amount: Decimal
+
+
+class BudgetStatus(BaseModel):
+    category_id: uuid.UUID
+    name: str
+    limit: Decimal
+    spent: Decimal
+    remaining: Decimal  # negative when over budget
+    percent: int  # 0-100, capped
+    status: str  # "ok" | "near" (80%+) | "over"
