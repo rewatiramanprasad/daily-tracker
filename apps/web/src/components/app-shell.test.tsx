@@ -1,10 +1,13 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fakeAuth, renderWithProviders } from "@/test/render";
 import { navigation, router } from "@/test/router";
 import { AppShell } from "./app-shell";
 
-describe("AppShell", () => {
+const topNav = () => screen.getByRole("navigation", { name: "Main" });
+const tabBar = () => screen.getByRole("navigation", { name: "Tabs" });
+
+describe("AppShell: auth", () => {
   it("redirects logged-out visitors to login", async () => {
     renderWithProviders(<AppShell>page</AppShell>, fakeAuth({ email: null }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
@@ -22,13 +25,14 @@ describe("AppShell", () => {
   it("always renders the page segment, even while the session loads", () => {
     renderWithProviders(<AppShell>page content</AppShell>, fakeAuth({ loading: true }));
     expect(screen.getByText("page content")).toBeInTheDocument();
-    expect(screen.getByRole("navigation")).toBeInTheDocument();
+    expect(topNav()).toBeInTheDocument();
+    expect(tabBar()).toBeInTheDocument();
   });
+});
 
-  it("shows the page and navigation to a logged-in user", () => {
-    renderWithProviders(<AppShell>secret page</AppShell>);
-    expect(screen.getByText("secret page")).toBeInTheDocument();
-    const nav = screen.getByRole("navigation");
+describe("AppShell: desktop top navigation", () => {
+  it("links to every section", () => {
+    renderWithProviders(<AppShell>x</AppShell>);
     for (const [name, href] of [
       ["Today", "/today"],
       ["Protein", "/protein"],
@@ -36,22 +40,126 @@ describe("AppShell", () => {
       ["Reports", "/reports"],
       ["Settings", "/settings"],
     ]) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+      expect(within(topNav()).getByRole("link", { name })).toHaveAttribute("href", href);
     }
-    expect(nav).toBeInTheDocument();
   });
 
-  it("marks the current page in the navigation", () => {
+  it("marks the current page", () => {
     navigation.pathname = "/expenses";
     renderWithProviders(<AppShell>x</AppShell>);
-    expect(screen.getByRole("link", { name: "Expenses" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+    expect(within(topNav()).getByRole("link", { name: "Expenses" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(topNav()).getByRole("link", { name: "Today" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
   it("logs out and goes to the login page", async () => {
     const { user, auth } = renderWithProviders(<AppShell>x</AppShell>);
-    await user.click(screen.getByRole("button", { name: /log out/i }));
+    await user.click(within(screen.getByRole("banner")).getByRole("button", { name: /log out/i }));
     expect(auth.signOut).toHaveBeenCalled();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
+  });
+});
+
+describe("AppShell: mobile tab bar", () => {
+  it("has Today, Protein, Expenses tabs plus quick add and More", () => {
+    renderWithProviders(<AppShell>x</AppShell>);
+    const tabs = tabBar();
+    expect(within(tabs).getByRole("link", { name: "Today" })).toHaveAttribute("href", "/today");
+    expect(within(tabs).getByRole("link", { name: "Protein" })).toHaveAttribute("href", "/protein");
+    expect(within(tabs).getByRole("link", { name: "Expenses" })).toHaveAttribute(
+      "href",
+      "/expenses",
+    );
+    expect(within(tabs).getByRole("button", { name: "Quick add" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("button", { name: "More" })).toBeInTheDocument();
+  });
+
+  it("marks the current tab", () => {
+    navigation.pathname = "/protein";
+    renderWithProviders(<AppShell>x</AppShell>);
+    expect(within(tabBar()).getByRole("link", { name: "Protein" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("marks More as current on pages that live in the More menu", () => {
+    navigation.pathname = "/reports";
+    renderWithProviders(<AppShell>x</AppShell>);
+    expect(within(tabBar()).getByRole("button", { name: "More" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+  });
+
+  it("quick add opens a menu with Log food and Add expense", async () => {
+    const { user } = renderWithProviders(<AppShell>x</AppShell>);
+    const plus = within(tabBar()).getByRole("button", { name: "Quick add" });
+    expect(plus).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: /log food/i })).not.toBeInTheDocument();
+
+    await user.click(plus);
+    expect(plus).toHaveAttribute("aria-expanded", "true");
+    const sheet = screen.getByRole("dialog", { name: "Quick add" });
+    expect(within(sheet).getByRole("link", { name: /log food/i })).toHaveAttribute(
+      "href",
+      "/protein",
+    );
+    expect(within(sheet).getByRole("link", { name: /add expense/i })).toHaveAttribute(
+      "href",
+      "/expenses",
+    );
+  });
+
+  it("More opens Reports, Settings and Log out", async () => {
+    const { user, auth } = renderWithProviders(<AppShell>x</AppShell>);
+    await user.click(within(tabBar()).getByRole("button", { name: "More" }));
+    const sheet = screen.getByRole("dialog", { name: "More" });
+    expect(within(sheet).getByRole("link", { name: /reports/i })).toHaveAttribute(
+      "href",
+      "/reports",
+    );
+    expect(within(sheet).getByRole("link", { name: /settings/i })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    await user.click(within(sheet).getByRole("button", { name: /log out/i }));
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("closes a sheet with Escape, the backdrop, or by choosing a link", async () => {
+    const { user } = renderWithProviders(<AppShell>x</AppShell>);
+    const plus = within(tabBar()).getByRole("button", { name: "Quick add" });
+
+    await user.click(plus);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(plus).toHaveFocus(); // focus returns to the button that opened it
+
+    await user.click(plus);
+    await user.click(screen.getByRole("button", { name: /close/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(plus);
+    await user.click(screen.getByRole("link", { name: /log food/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("moves focus into an opened sheet", async () => {
+    const { user } = renderWithProviders(<AppShell>x</AppShell>);
+    await user.click(within(tabBar()).getByRole("button", { name: "Quick add" }));
+    expect(screen.getByRole("link", { name: /log food/i })).toHaveFocus();
+  });
+
+  it("only one sheet is open at a time", async () => {
+    const { user } = renderWithProviders(<AppShell>x</AppShell>);
+    await user.click(within(tabBar()).getByRole("button", { name: "Quick add" }));
+    await user.click(within(tabBar()).getByRole("button", { name: "More" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "More" })).toBeInTheDocument();
   });
 });
