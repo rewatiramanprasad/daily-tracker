@@ -14,16 +14,17 @@ export function ProteinProgress({ day }: { day: Schemas["ProteinDay"] }) {
     );
   }
   const consumed = Number(day.consumed_g);
+  const left = Math.max(0, Number(day.remaining_g ?? 0));
   const pct = Math.min(100, Math.round((consumed / day.target_g) * 100));
-  const done = Number(day.remaining_g) <= 0;
+  const done = left <= 0;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
         <p className="text-2xl font-bold">
           {formatGrams(consumed)} of {formatGrams(day.target_g)}
         </p>
         <p className="text-sm text-muted-foreground">
-          {done ? "Goal reached 🎉" : `${formatGrams(day.remaining_g ?? 0)} to go`}
+          {done ? "Goal reached ✓" : `${formatGrams(left)} to go`}
         </p>
       </div>
       <div
@@ -31,11 +32,41 @@ export function ProteinProgress({ day }: { day: Schemas["ProteinDay"] }) {
         aria-label="Protein"
         aria-valuemin={0}
         aria-valuemax={day.target_g}
-        aria-valuenow={Math.round(consumed)}
+        aria-valuenow={Math.min(day.target_g, Math.round(consumed))}
         className="h-3 overflow-hidden rounded-full bg-muted"
       >
         <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
+      {/* The arithmetic spelled out, so the numbers don't depend on reading the bar. */}
+      <ul aria-label="Protein maths" className="grid grid-cols-3 gap-2 text-center">
+        <MathItem label="Target" value={formatGrams(day.target_g)} />
+        <MathItem op="−" label="Eaten" value={formatGrams(consumed)} />
+        <MathItem op="=" label="Left" value={formatGrams(left)} strong />
+      </ul>
     </div>
+  );
+}
+
+function MathItem({
+  op,
+  label,
+  value,
+  strong,
+}: {
+  op?: string;
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  return (
+    <li className="relative rounded-lg bg-muted px-2 py-1.5">
+      {op && (
+        <span className="absolute top-1/2 -left-2 -translate-y-1/2 text-sm text-muted-foreground">
+          {op}
+        </span>
+      )}
+      <span className="block text-xs text-muted-foreground">{label}</span>
+      <span className={strong ? "font-bold text-primary" : "font-semibold"}>{value}</span>
+    </li>
   );
 }
