@@ -135,3 +135,19 @@ class CalendarMonth(BaseModel):
     month: int
     protein_target_g: int | None  # today's target; None until weight is set
     days: list[CalendarDay]
+
+
+class RecentFood(BaseModel):
+    food: FoodOut
+    quantity_g: int  # amount used the last time
+    times_logged: int
+
+
+class FavoriteIn(BaseModel):
+    quantity_g: int = Field(gt=0, le=5000)
+
+
+class FavoriteOut(BaseModel):
+    food: FoodOut
+    quantity_g: int
+
