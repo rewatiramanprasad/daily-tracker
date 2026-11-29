@@ -1,0 +1,59 @@
+import { screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import { expense, profile, proteinDay } from "@/test/fixtures";
+import { renderWithProviders } from "@/test/render";
+import { API, server } from "@/test/server";
+import { TodayDashboard } from "./today-dashboard";
+
+const TODAY = "2026-11-30";
+
+function mockApi(name: string | null = "Raman") {
+  const seen: Record<string, string> = {};
+  server.use(
+    http.get(`${API}/v1/me`, () => HttpResponse.json(profile({ display_name: name }))),
+    http.get(`${API}/v1/protein/day`, () => HttpResponse.json(proteinDay())),
+    http.get(`${API}/v1/expenses`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      seen.expenses = `${q.get("from")}..${q.get("to")}`;
+      return HttpResponse.json([expense({ amount: "150.00" }), expense({ id: "e-2", amount: "40.00" })]);
+    }),
+    http.get(`${API}/v1/expenses/summary/monthly`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      seen.month = `${q.get("year")}-${q.get("month")}`;
+      return HttpResponse.json({ year: 2026, month: 11, total: "12345.00", by_category: [] });
+    }),
+  );
+  return seen;
+}
+
+describe("TodayDashboard", () => {
+  it("greets the user by name", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    expect(await screen.findByRole("heading", { name: /hi, raman/i })).toBeInTheDocument();
+  });
+
+  it("falls back to a plain greeting without a name", async () => {
+    mockApi(null);
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    expect(await screen.findByRole("heading", { name: /^hi!?$/i })).toBeInTheDocument();
+  });
+
+  it("shows today's protein progress", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    expect(await screen.findByText("18 g of 70 g")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /log food/i })).toHaveAttribute("href", "/protein");
+  });
+
+  it("shows money spent today and this month", async () => {
+    const seen = mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    expect(await screen.findByText("₹190.00")).toBeInTheDocument();
+    expect(await screen.findByText("₹12,345.00")).toBeInTheDocument();
+    expect(seen.expenses).toBe(`${TODAY}..${TODAY}`);
+    expect(seen.month).toBe("2026-11");
+    expect(screen.getByRole("link", { name: /add expense/i })).toHaveAttribute("href", "/expenses");
+  });
+});
