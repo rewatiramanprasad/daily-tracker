@@ -13,3 +13,55 @@ export function profile(overrides: Partial<Schemas["ProfileOut"]> = {}): Schemas
     ...overrides,
   };
 }
+
+export const FOODS: Schemas["FoodOut"][] = [
+  {
+    id: 1,
+    name: "Paneer",
+    protein_per_100g: "18.0",
+    calories_per_100g: "265.0",
+    diet_type: "veg",
+    serving_g: 100,
+    serving_label: "100 g",
+  },
+  {
+    id: 2,
+    name: "Moong / toor dal (cooked)",
+    protein_per_100g: "7.0",
+    calories_per_100g: "116.0",
+    diet_type: "vegan",
+    serving_g: 150,
+    serving_label: "1 katori",
+  },
+  {
+    id: 3,
+    name: "Soya chunks (dry)",
+    protein_per_100g: "52.0",
+    calories_per_100g: "345.0",
+    diet_type: "vegan",
+    serving_g: 50,
+    serving_label: "1/2 cup dry",
+  },
+];
+
+export function proteinDay(overrides: Partial<Schemas["ProteinDay"]> = {}): Schemas["ProteinDay"] {
+  return {
+    date: "2026-11-30",
+    target_g: 70,
+    consumed_g: "18.0",
+    remaining_g: "52.0",
+    logs: [
+      {
+        id: "log-1",
+        food_id: 1,
+        food_name: "Paneer",
+        quantity_g: 100,
+        meal: "lunch",
+        logged_on: "2026-11-30",
+        protein_g: "18.0",
+      },
+    ],
+    suggestions: [{ food: FOODS[2], servings: 2, protein_g: "52.0" }],
+    ...overrides,
+  };
+}
