@@ -12,7 +12,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50",
+        "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition disabled:opacity-50",
         variant === "primary" && "bg-primary text-primary-foreground hover:bg-primary/90",
         variant === "ghost" && "text-foreground hover:bg-muted",
         variant === "danger" && "text-danger hover:bg-danger-soft",
@@ -24,7 +24,7 @@ export function Button({
 }
 
 const fieldClass =
-  "w-full rounded-lg border border-border-strong bg-card px-3 py-2 text-sm";
+  "min-h-11 w-full rounded-lg border border-border-strong bg-card px-3 py-2 text-base sm:text-sm";
 
 export function Field({
   label,
