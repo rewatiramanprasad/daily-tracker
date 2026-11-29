@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGrams, formatMoney, monthName, toISODate } from "./format";
+import { formatGrams, formatMoney, monthLabel, monthName, monthRange, toISODate } from "./format";
 
 describe("toISODate", () => {
   it("uses the local calendar date, not UTC", () => {
@@ -29,5 +29,20 @@ describe("monthName", () => {
   it("names months 1-12", () => {
     expect(monthName(1)).toBe("Jan");
     expect(monthName(12)).toBe("Dec");
+  });
+});
+
+describe("monthRange", () => {
+  it("returns the first and last day, including February and leap years", () => {
+    expect(monthRange(2026, 11)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(monthRange(2026, 2)).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(monthRange(2028, 2)).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(monthRange(2026, 12)).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+});
+
+describe("monthLabel", () => {
+  it("names the month in full", () => {
+    expect(monthLabel(2026, 11)).toBe("November 2026");
   });
 });

@@ -24,3 +24,20 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function monthName(month: number): string {
   return MONTHS[month - 1];
 }
+
+const FULL_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+export function monthLabel(year: number, month: number): string {
+  return `${FULL_MONTHS[month - 1]} ${year}`;
+}
+
+/** First and last calendar day of a month (month is 1-12). */
+export function monthRange(year: number, month: number): { from: string; to: string } {
+  return {
+    from: toISODate(new Date(year, month - 1, 1)),
+    to: toISODate(new Date(year, month, 0)), // day 0 of next month = last day of this one
+  };
+}
