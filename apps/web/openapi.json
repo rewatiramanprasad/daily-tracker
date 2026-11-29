@@ -1,6 +1,95 @@
 {
   "components": {
     "schemas": {
+      "BudgetIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "BudgetIn",
+        "type": "object"
+      },
+      "BudgetOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "amount"
+        ],
+        "title": "BudgetOut",
+        "type": "object"
+      },
+      "BudgetStatus": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "name",
+          "limit",
+          "spent",
+          "remaining",
+          "percent",
+          "status"
+        ],
+        "title": "BudgetStatus",
+        "type": "object"
+      },
       "CalendarDay": {
         "properties": {
           "date": {
@@ -301,6 +390,38 @@
           "id"
         ],
         "title": "ExpenseOut",
+        "type": "object"
+      },
+      "FavoriteIn": {
+        "properties": {
+          "quantity_g": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 5000.0,
+            "title": "Quantity G",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantity_g"
+        ],
+        "title": "FavoriteIn",
+        "type": "object"
+      },
+      "FavoriteOut": {
+        "properties": {
+          "food": {
+            "$ref": "#/components/schemas/FoodOut"
+          },
+          "quantity_g": {
+            "title": "Quantity G",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "food",
+          "quantity_g"
+        ],
+        "title": "FavoriteOut",
         "type": "object"
       },
       "FoodLogCreate": {
@@ -727,6 +848,28 @@
         "title": "ProteinGoal",
         "type": "string"
       },
+      "RecentFood": {
+        "properties": {
+          "food": {
+            "$ref": "#/components/schemas/FoodOut"
+          },
+          "quantity_g": {
+            "title": "Quantity G",
+            "type": "integer"
+          },
+          "times_logged": {
+            "title": "Times Logged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "food",
+          "quantity_g",
+          "times_logged"
+        ],
+        "title": "RecentFood",
+        "type": "object"
+      },
       "SubcategoryTotal": {
         "properties": {
           "category_id": {
@@ -877,6 +1020,199 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/budgets": {
+      "get": {
+        "operationId": "list_budgets_v1_budgets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetOut"
+                  },
+                  "title": "Response List Budgets V1 Budgets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Budgets",
+        "tags": [
+          "budgets"
+        ]
+      }
+    },
+    "/v1/budgets/status": {
+      "get": {
+        "description": "Spending against each budget for a month, the most used first.",
+        "operationId": "budget_status_v1_budgets_status_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetStatus"
+                  },
+                  "title": "Response Budget Status V1 Budgets Status Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Budget Status",
+        "tags": [
+          "budgets"
+        ]
+      }
+    },
+    "/v1/budgets/{category_id}": {
+      "delete": {
+        "operationId": "remove_budget_v1_budgets__category_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Budget",
+        "tags": [
+          "budgets"
+        ]
+      },
+      "put": {
+        "description": "Set the monthly limit for a top-level category (creates or updates).",
+        "operationId": "set_budget_v1_budgets__category_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Budget",
+        "tags": [
+          "budgets"
         ]
       }
     },
@@ -1272,6 +1608,132 @@
         ]
       }
     },
+    "/v1/favorites": {
+      "get": {
+        "operationId": "list_favorites_v1_favorites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FavoriteOut"
+                  },
+                  "title": "Response List Favorites V1 Favorites Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Favorites",
+        "tags": [
+          "quick log"
+        ]
+      }
+    },
+    "/v1/favorites/{food_id}": {
+      "delete": {
+        "operationId": "remove_favorite_v1_favorites__food_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "food_id",
+            "required": true,
+            "schema": {
+              "title": "Food Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Favorite",
+        "tags": [
+          "quick log"
+        ]
+      },
+      "put": {
+        "description": "Add a favourite, or update its usual amount. Safe to call repeatedly.",
+        "operationId": "save_favorite_v1_favorites__food_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "food_id",
+            "required": true,
+            "schema": {
+              "title": "Food Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Favorite",
+        "tags": [
+          "quick log"
+        ]
+      }
+    },
     "/v1/food-logs": {
       "post": {
         "operationId": "create_food_log_v1_food_logs_post",
@@ -1432,6 +1894,61 @@
         "summary": "List Foods",
         "tags": [
           "protein"
+        ]
+      }
+    },
+    "/v1/foods/recent": {
+      "get": {
+        "description": "Foods the user logged lately, newest first, each once, with the last amount used.",
+        "operationId": "recent_foods_v1_foods_recent_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecentFood"
+                  },
+                  "title": "Response Recent Foods V1 Foods Recent Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recent Foods",
+        "tags": [
+          "quick log"
         ]
       }
     },
