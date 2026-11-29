@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Card, ErrorMessage } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
+import { nextAction } from "@/lib/next-action";
 import { useExpenses, useMonthlySummary, useProfile, useProteinDay } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
@@ -25,10 +26,34 @@ function Dashboard({ today }: { today: string }) {
 
   const name = profile.data?.display_name;
   const todayTotal = (spentToday.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
+  const next =
+    profile.data && protein.data && spentToday.data
+      ? nextAction({
+          hasWeight: profile.data.weight_kg !== null,
+          proteinLogged: protein.data.logs.length > 0,
+          remainingG: Number(protein.data.remaining_g ?? 0),
+          expensesToday: spentToday.data.length,
+        })
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold">{name ? `Hi, ${name}` : "Hi!"}</h1>
+
+      {next && (
+        <Link
+          href={next.href}
+          className="flex min-h-16 items-center justify-between gap-4 rounded-xl bg-primary px-5 py-3 text-primary-foreground shadow-sm hover:bg-primary/90"
+        >
+          <span className="flex flex-col">
+            <span className="text-lg font-semibold">{next.label}</span>
+            <span className="text-sm opacity-90">{next.hint}</span>
+          </span>
+          <span aria-hidden className="text-2xl">
+            →
+          </span>
+        </Link>
+      )}
 
       <Card>
         <div className="mb-3 flex items-center justify-between">
@@ -57,7 +82,13 @@ function Dashboard({ today }: { today: string }) {
           <div>
             <dt className="text-sm text-muted-foreground">Today</dt>
             <dd className="text-2xl font-bold">
-              {spentToday.isPending ? "…" : formatMoney(todayTotal)}
+              {spentToday.isPending ? (
+                "…"
+              ) : spentToday.data?.length ? (
+                formatMoney(todayTotal)
+              ) : (
+                <span className="text-base font-medium text-muted-foreground">Nothing spent yet</span>
+              )}
             </dd>
           </div>
           <div>

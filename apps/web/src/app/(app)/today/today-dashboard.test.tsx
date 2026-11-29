@@ -8,15 +8,20 @@ import { TodayDashboard } from "./today-dashboard";
 
 const TODAY = "2026-11-30";
 
-function mockApi(name: string | null = "Raman") {
+function mockApi(
+  name: string | null = "Raman",
+  { spent = [expense({ amount: "150.00" }), expense({ id: "e-2", amount: "40.00" })], weight = "70.0" as string | null } = {},
+) {
   const seen: Record<string, string> = {};
   server.use(
-    http.get(`${API}/v1/me`, () => HttpResponse.json(profile({ display_name: name }))),
+    http.get(`${API}/v1/me`, () =>
+      HttpResponse.json(profile({ display_name: name, weight_kg: weight })),
+    ),
     http.get(`${API}/v1/protein/day`, () => HttpResponse.json(proteinDay())),
     http.get(`${API}/v1/expenses`, ({ request }) => {
       const q = new URL(request.url).searchParams;
       seen.expenses = `${q.get("from")}..${q.get("to")}`;
-      return HttpResponse.json([expense({ amount: "150.00" }), expense({ id: "e-2", amount: "40.00" })]);
+      return HttpResponse.json(spent);
     }),
     http.get(`${API}/v1/expenses/summary/monthly`, ({ request }) => {
       const q = new URL(request.url).searchParams;
@@ -44,7 +49,7 @@ describe("TodayDashboard", () => {
     mockApi();
     renderWithProviders(<TodayDashboard today={TODAY} />);
     expect(await screen.findByText("18 g of 70 g")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /log food/i })).toHaveAttribute("href", "/protein");
+    expect(screen.getByRole("link", { name: "Log food" })).toHaveAttribute("href", "/protein");
   });
 
   it("shows money spent today and this month", async () => {
@@ -55,5 +60,26 @@ describe("TodayDashboard", () => {
     expect(seen.expenses).toBe(`${TODAY}..${TODAY}`);
     expect(seen.month).toBe("2026-11");
     expect(screen.getByRole("link", { name: /add expense/i })).toHaveAttribute("href", "/expenses");
+  });
+
+  it("says nothing was spent instead of showing ₹0.00", async () => {
+    mockApi("Raman", { spent: [] });
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    expect(await screen.findByText(/nothing spent yet/i)).toBeInTheDocument();
+    expect(screen.queryByText("₹0.00")).not.toBeInTheDocument();
+  });
+
+  it("leads with one next action that fits the day", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const next = await screen.findByRole("link", { name: /^log food.*52 g protein to go/i });
+    expect(next).toHaveAttribute("href", "/protein");
+  });
+
+  it("asks for weight first when it is missing", async () => {
+    mockApi("Raman", { weight: null });
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const next = await screen.findByRole("link", { name: /^set your weight/i });
+    expect(next).toHaveAttribute("href", "/settings");
   });
 });
