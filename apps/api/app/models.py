@@ -106,3 +106,29 @@ class FoodLog(SQLModel, table=True):
     meal: Meal = Field(sa_type=String(20))
     logged_on: date = Field(index=True)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class FavoriteFood(SQLModel, table=True):
+    """A food the user pinned for one-tap logging, with their usual amount."""
+
+    __tablename__ = "favorite_foods"
+    __table_args__ = (UniqueConstraint("user_id", "food_id"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    food_id: int = Field(foreign_key="foods.id", ondelete="CASCADE")
+    quantity_g: int
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class Budget(SQLModel, table=True):
+    """Monthly spending limit for a top-level category. Repeats every month."""
+
+    __tablename__ = "budgets"
+    __table_args__ = (UniqueConstraint("user_id", "category_id"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    category_id: uuid.UUID = Field(foreign_key="categories.id", ondelete="CASCADE")
+    amount: Decimal = Field(sa_type=Numeric(12, 2))
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
