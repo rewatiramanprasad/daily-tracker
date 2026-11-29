@@ -8,6 +8,8 @@ export const keys = {
   me: ["me"] as const,
   foods: (diet?: Schemas["DietType"]) => ["foods", diet ?? "all"] as const,
   proteinDay: (date: string) => ["protein-day", date] as const,
+  categories: ["categories"] as const,
+  expenses: (from: string, to: string) => ["expenses", from, to] as const,
 };
 
 export function useProfile() {
@@ -68,5 +70,62 @@ export function useDeleteFoodLog(date: string) {
     mutationFn: async (logId: string) =>
       unwrap(await api.DELETE("/v1/food-logs/{log_id}", { params: { path: { log_id: logId } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.proteinDay(date) }),
+  });
+}
+
+export function useCategories() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.categories,
+    queryFn: async () => unwrap(await api.GET("/v1/categories")),
+  });
+}
+
+/** id → "Food › Lunch" (or just "Food" for a top-level category). */
+export function categoryLabels(tree: Schemas["CategoryOut"][]): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const top of tree) {
+    labels.set(top.id, top.name);
+    for (const child of top.children ?? []) labels.set(child.id, `${top.name} › ${child.name}`);
+  }
+  return labels;
+}
+
+export function useExpenses(from: string, to: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.expenses(from, to),
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/expenses", { params: { query: { from, to } } })),
+  });
+}
+
+/** Any expense change makes lists and summaries stale. */
+function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["expenses"] });
+  qc.invalidateQueries({ queryKey: ["summary"] });
+}
+
+export function useAddExpense() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["ExpenseCreate"]) =>
+      unwrap(await api.POST("/v1/expenses", { body })),
+    onSuccess: () => invalidateMoney(qc),
+  });
+}
+
+export function useDeleteExpense() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (expenseId: string) =>
+      unwrap(
+        await api.DELETE("/v1/expenses/{expense_id}", {
+          params: { path: { expense_id: expenseId } },
+        }),
+      ),
+    onSuccess: () => invalidateMoney(qc),
   });
 }

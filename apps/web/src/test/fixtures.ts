@@ -65,3 +65,33 @@ export function proteinDay(overrides: Partial<Schemas["ProteinDay"]> = {}): Sche
     ...overrides,
   };
 }
+
+export const CATEGORIES: Schemas["CategoryOut"][] = [
+  {
+    id: "c-food",
+    name: "Food",
+    icon: null,
+    children: [
+      { id: "c-lunch", name: "Lunch", icon: null, children: [] },
+      { id: "c-dinner", name: "Dinner", icon: null, children: [] },
+    ],
+  },
+  {
+    id: "c-travel",
+    name: "Travel",
+    icon: null,
+    children: [{ id: "c-metro", name: "Metro", icon: null, children: [] }],
+  },
+];
+
+export function expense(overrides: Partial<Schemas["ExpenseOut"]> = {}): Schemas["ExpenseOut"] {
+  return {
+    id: "e-1",
+    category_id: "c-lunch",
+    amount: "150.00",
+    spent_on: "2026-11-30",
+    payment_mode: "upi",
+    note: null,
+    ...overrides,
+  };
+}
