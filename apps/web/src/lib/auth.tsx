@@ -27,11 +27,15 @@ export function AuthProvider({
   children: React.ReactNode;
   client?: SupabaseClient;
 }) {
-  const [supabase] = useState(() => client ?? getSupabase());
+  // Only created in the browser: during server prerendering we just render "loading".
+  const [supabase] = useState(() =>
+    client ?? (typeof window === "undefined" ? null : getSupabase()),
+  );
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!supabase) return;
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
@@ -48,30 +52,34 @@ export function AuthProvider({
     };
   }, [supabase]);
 
-  const value = useMemo<AuthState>(
-    () => ({
+  const value = useMemo<AuthState>(() => {
+    const auth = () => {
+      if (!supabase) throw new Error("Auth is only available in the browser");
+      return supabase.auth;
+    };
+    return {
       session,
       user: session?.user ?? null,
       loading,
       async signIn(email, password) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await auth().signInWithPassword({ email, password });
         if (error) throw error;
       },
       async signUp(email, password) {
-        const { data, error } = await supabase.auth.signUp({ email, password });
+        const { data, error } = await auth().signUp({ email, password });
         if (error) throw error;
         return data.session ? "signed-in" : "confirm-email";
       },
       async signOut() {
-        await supabase.auth.signOut();
+        await auth().signOut();
       },
       async getAccessToken() {
+        if (!supabase) return null;
         const { data } = await supabase.auth.getSession();
         return data.session?.access_token ?? null;
       },
-    }),
-    [supabase, session, loading],
-  );
+    };
+  }, [supabase, session, loading]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }
