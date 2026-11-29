@@ -105,3 +105,18 @@ class FoodLogOut(FoodLogCreate):
     id: uuid.UUID
     food_name: str
     protein_g: Decimal
+
+
+class SuggestionOut(BaseModel):
+    food: FoodOut
+    servings: int
+    protein_g: Decimal
+
+
+class ProteinDay(BaseModel):
+    date: date
+    target_g: int | None  # None until the user sets their weight
+    consumed_g: Decimal
+    remaining_g: Decimal | None
+    logs: list[FoodLogOut]
+    suggestions: list[SuggestionOut]

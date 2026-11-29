@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
@@ -9,8 +10,8 @@ from app.auth import CurrentUser
 from app.db import SessionDep
 from app.models import DietType, Food, FoodLog
 from app.routers.profile import get_or_create_profile
-from app.schemas import FoodLogCreate, FoodLogOut, FoodOut
-from app.services.protein import ALLOWED_DIETS, protein_in
+from app.schemas import FoodLogCreate, FoodLogOut, FoodOut, ProteinDay, SuggestionOut
+from app.services.protein import ALLOWED_DIETS, daily_target_g, protein_in, suggest_combo
 
 router = APIRouter(prefix="/v1", tags=["protein"])
 
@@ -66,3 +67,53 @@ async def delete_food_log(log_id: uuid.UUID, session: SessionDep, user: CurrentU
     await session.delete(entry)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/protein/day", response_model=ProteinDay)
+async def protein_day(
+    session: SessionDep,
+    user: CurrentUser,
+    day: Annotated[date, Query(alias="date")],
+):
+    """Target, what's eaten so far, and a food combo to cover the rest."""
+    profile = await get_or_create_profile(session, user)
+    rows = (
+        await session.exec(
+            select(FoodLog, Food)
+            .join(Food, col(FoodLog.food_id) == Food.id)
+            .where(FoodLog.user_id == user.id, FoodLog.logged_on == day)
+            .order_by(FoodLog.created_at)
+        )
+    ).all()
+    logs = [_log_out(entry, food) for entry, food in rows]
+    consumed = sum((entry.protein_g for entry in logs), Decimal(0))
+
+    if profile.weight_kg is None:
+        return ProteinDay(
+            date=day,
+            target_g=None,
+            consumed_g=consumed,
+            remaining_g=None,
+            logs=logs,
+            suggestions=[],
+        )
+
+    target = daily_target_g(Decimal(profile.weight_kg), profile.protein_goal)
+    remaining = max(Decimal(target) - consumed, Decimal(0))
+    catalogue = (await session.exec(select(Food))).all()
+    suggestions = [
+        SuggestionOut(
+            food=FoodOut.model_validate(s.food, from_attributes=True),
+            servings=s.servings,
+            protein_g=s.protein_g.quantize(ONE_DP),
+        )
+        for s in suggest_combo(list(catalogue), DietType(profile.diet_type), remaining)
+    ]
+    return ProteinDay(
+        date=day,
+        target_g=target,
+        consumed_g=consumed,
+        remaining_g=remaining,
+        logs=logs,
+        suggestions=suggestions,
+    )
