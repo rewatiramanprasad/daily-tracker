@@ -1,0 +1,108 @@
+import uuid
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from enum import StrEnum
+
+from sqlalchemy import DateTime, Numeric, String, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class DietType(StrEnum):
+    vegan = "vegan"
+    veg = "veg"
+    eggetarian = "eggetarian"
+    nonveg = "nonveg"
+
+
+class ProteinGoal(StrEnum):
+    maintenance = "maintenance"  # 0.8 g/kg
+    standard = "standard"  # 1.0 g/kg
+    active = "active"  # 1.2 g/kg
+    muscle_gain = "muscle_gain"  # 1.6 g/kg
+
+
+class Meal(StrEnum):
+    breakfast = "breakfast"
+    lunch = "lunch"
+    dinner = "dinner"
+    snack = "snack"
+
+
+class PaymentMode(StrEnum):
+    upi = "upi"
+    cash = "cash"
+    card = "card"
+    netbanking = "netbanking"
+    other = "other"
+
+
+class Profile(SQLModel, table=True):
+    __tablename__ = "profiles"
+
+    # Same UUID as the Supabase auth user (auth.users.id)
+    id: uuid.UUID = Field(primary_key=True)
+    email: str | None = Field(default=None, max_length=255)
+    display_name: str | None = Field(default=None, max_length=100)
+    weight_kg: Decimal | None = Field(default=None, sa_type=Numeric(5, 1))
+    protein_goal: ProteinGoal = Field(default=ProteinGoal.standard, sa_type=String(20))
+    diet_type: DietType = Field(default=DietType.veg, sa_type=String(20))
+    zodiac_sign: str | None = Field(default=None, max_length=20)
+    currency: str = Field(default="INR", max_length=3)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class Category(SQLModel, table=True):
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("user_id", "parent_id", "name"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    # NULL = top-level category (Food); set = subcategory (Food → Lunch)
+    parent_id: uuid.UUID | None = Field(
+        default=None, foreign_key="categories.id", ondelete="CASCADE"
+    )
+    name: str = Field(max_length=50)
+    icon: str | None = Field(default=None, max_length=20)
+
+
+class Expense(SQLModel, table=True):
+    __tablename__ = "expenses"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    category_id: uuid.UUID = Field(foreign_key="categories.id", ondelete="RESTRICT")
+    amount: Decimal = Field(sa_type=Numeric(12, 2))
+    spent_on: date = Field(index=True)
+    payment_mode: PaymentMode = Field(default=PaymentMode.upi, sa_type=String(20))
+    note: str | None = Field(default=None, max_length=255)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class Food(SQLModel, table=True):
+    """Global food catalogue (not per user). Values per 100 g."""
+
+    __tablename__ = "foods"
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=100, unique=True)
+    protein_per_100g: Decimal = Field(sa_type=Numeric(5, 1))
+    calories_per_100g: Decimal = Field(sa_type=Numeric(6, 1))
+    diet_type: DietType = Field(sa_type=String(20))
+    serving_g: int
+    serving_label: str = Field(max_length=50)
+
+
+class FoodLog(SQLModel, table=True):
+    __tablename__ = "food_logs"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    food_id: int = Field(foreign_key="foods.id")
+    quantity_g: int
+    meal: Meal = Field(sa_type=String(20))
+    logged_on: date = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
