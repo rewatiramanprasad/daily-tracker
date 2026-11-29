@@ -3,12 +3,20 @@
 import Link from "next/link";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Card, ErrorMessage } from "@/components/ui";
-import { formatMoney, toISODate } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { useExpenses, useMonthlySummary, useProfile, useProteinDay } from "@/lib/queries";
+import { useToday } from "@/lib/use-today";
 
 const linkClass = "text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400";
 
-export function TodayDashboard({ today = toISODate() }: { today?: string }) {
+/** Waits for the browser's date (see useToday), then renders the page. */
+export function TodayDashboard({ today: override }: { today?: string }) {
+  const today = useToday(override);
+  if (!today) return <p className="text-sm text-zinc-500">Loading…</p>;
+  return <Dashboard today={today} />;
+}
+
+function Dashboard({ today }: { today: string }) {
   const [year, month] = today.split("-").map(Number);
   const profile = useProfile();
   const protein = useProteinDay(today);

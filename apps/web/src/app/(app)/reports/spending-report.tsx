@@ -4,12 +4,20 @@ import { useState } from "react";
 import { Bar } from "@/components/bar";
 import { Button, Card, ErrorMessage, cx } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { formatMoney, monthLabel, monthName, toISODate } from "@/lib/format";
+import { formatMoney, monthLabel, monthName } from "@/lib/format";
 import { useMonthlySummary, useYearlySummary } from "@/lib/queries";
+import { useToday } from "@/lib/use-today";
 
 type View = "month" | "year";
 
-export function SpendingReport({ today = toISODate() }: { today?: string }) {
+/** Waits for the browser's date (see useToday), then renders the page. */
+export function SpendingReport({ today: override }: { today?: string }) {
+  const today = useToday(override);
+  if (!today) return <p className="text-sm text-zinc-500">Loading…</p>;
+  return <Report today={today} />;
+}
+
+function Report({ today }: { today: string }) {
   const [thisYear, thisMonth] = today.split("-").map(Number);
   const [view, setView] = useState<View>("month");
   const [year, setYear] = useState(thisYear);

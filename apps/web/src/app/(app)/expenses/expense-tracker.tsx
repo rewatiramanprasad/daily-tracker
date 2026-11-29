@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { formatMoney, monthLabel, monthRange, toISODate } from "@/lib/format";
+import { formatMoney, monthLabel, monthRange } from "@/lib/format";
 import { PAYMENT_MODES } from "@/lib/labels";
 import {
   categoryLabels,
@@ -12,8 +12,16 @@ import {
   useDeleteExpense,
   useExpenses,
 } from "@/lib/queries";
+import { useToday } from "@/lib/use-today";
 
-export function ExpenseTracker({ today = toISODate() }: { today?: string }) {
+/** Waits for the browser's date (see useToday), then renders the page. */
+export function ExpenseTracker({ today: override }: { today?: string }) {
+  const today = useToday(override);
+  if (!today) return <p className="text-sm text-zinc-500">Loading…</p>;
+  return <Tracker today={today} />;
+}
+
+function Tracker({ today }: { today: string }) {
   const [thisYear, thisMonth] = today.split("-").map(Number);
   const [{ year, month }, setYm] = useState({ year: thisYear, month: thisMonth });
   const { from, to } = monthRange(year, month);

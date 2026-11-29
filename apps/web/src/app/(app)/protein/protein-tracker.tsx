@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { formatGrams, toISODate } from "@/lib/format";
+import { formatGrams } from "@/lib/format";
 import { MEALS } from "@/lib/labels";
 import {
   useDeleteFoodLog,
@@ -13,8 +13,16 @@ import {
   useProfile,
   useProteinDay,
 } from "@/lib/queries";
+import { useToday } from "@/lib/use-today";
 
-export function ProteinTracker({ date = toISODate() }: { date?: string }) {
+/** Waits for the browser's date (see useToday), then renders the page. */
+export function ProteinTracker({ date: override }: { date?: string }) {
+  const date = useToday(override);
+  if (!date) return <p className="text-sm text-zinc-500">Loading…</p>;
+  return <Tracker date={date} />;
+}
+
+function Tracker({ date }: { date: string }) {
   const day = useProteinDay(date);
   const remove = useDeleteFoodLog(date);
 
