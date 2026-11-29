@@ -50,3 +50,23 @@ class ExpenseCreate(BaseModel):
 
 class ExpenseOut(ExpenseCreate):
     id: uuid.UUID
+
+
+class SubcategoryTotal(BaseModel):
+    category_id: uuid.UUID
+    name: str
+    total: Decimal
+
+
+class CategoryTotal(BaseModel):
+    category_id: uuid.UUID
+    name: str
+    total: Decimal
+    subcategories: list[SubcategoryTotal]
+
+
+class MonthlySummary(BaseModel):
+    year: int
+    month: int
+    total: Decimal
+    by_category: list[CategoryTotal]

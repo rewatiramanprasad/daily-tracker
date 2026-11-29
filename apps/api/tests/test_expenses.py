@@ -86,4 +86,47 @@ async def test_cannot_delete_another_users_expense(client, client_b, sub):
 # ---------- monthly summary ----------
 
 
+async def test_monthly_summary_rolls_up_subcategories(client, sub, categories):
+    await add(client, sub("Food", "Breakfast"), "60.00", "2026-11-02")
+    await add(client, sub("Food", "Lunch"), "150.00", "2026-11-02")
+    await add(client, sub("Food", "Lunch"), "130.00", "2026-11-03")
+    await add(client, sub("Travel", "Metro"), "40.00", "2026-11-03")
+    await add(client, categories["Miscellaneous"]["id"], "25.00", "2026-11-30")  # top-level
+    await add(client, sub("Food", "Lunch"), "500.00", "2026-10-31")  # other month
+
+    res = await client.get("/v1/expenses/summary/monthly", params={"year": 2026, "month": 11})
+    assert res.status_code == 200
+    s = res.json()
+    assert Decimal(s["total"]) == Decimal("405.00")
+
+    by_cat = {c["name"]: c for c in s["by_category"]}
+    assert list(by_cat) == ["Food", "Travel", "Miscellaneous"]  # biggest first
+    assert Decimal(by_cat["Food"]["total"]) == Decimal("340.00")
+    food_subs = {x["name"]: Decimal(x["total"]) for x in by_cat["Food"]["subcategories"]}
+    assert food_subs == {"Lunch": Decimal("280.00"), "Breakfast": Decimal("60.00")}
+    assert by_cat["Miscellaneous"]["subcategories"] == []
+
+
+async def test_monthly_summary_handles_december(client, sub):
+    await add(client, sub("Food", "Lunch"), 100, "2026-12-31")
+    await add(client, sub("Food", "Lunch"), 999, "2027-01-01")
+    s = (
+        await client.get("/v1/expenses/summary/monthly", params={"year": 2026, "month": 12})
+    ).json()
+    assert Decimal(s["total"]) == 100
+
+
+async def test_monthly_summary_empty(client):
+    s = (
+        await client.get("/v1/expenses/summary/monthly", params={"year": 2026, "month": 11})
+    ).json()
+    assert Decimal(s["total"]) == 0
+    assert s["by_category"] == []
+
+
+async def test_monthly_summary_validates_month(client):
+    res = await client.get("/v1/expenses/summary/monthly", params={"year": 2026, "month": 13})
+    assert res.status_code == 422
+
+
 # ---------- yearly summary ----------
