@@ -120,3 +120,18 @@ class ProteinDay(BaseModel):
     remaining_g: Decimal | None
     logs: list[FoodLogOut]
     suggestions: list[SuggestionOut]
+
+
+class CalendarDay(BaseModel):
+    date: date
+    protein_g: Decimal | None  # None = nothing logged that day (not the same as 0 g)
+    protein_logs: int
+    spent: Decimal | None  # None = no expenses that day (not the same as ₹0)
+    expense_count: int
+
+
+class CalendarMonth(BaseModel):
+    year: int
+    month: int
+    protein_target_g: int | None  # today's target; None until weight is set
+    days: list[CalendarDay]
