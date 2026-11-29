@@ -10,6 +10,15 @@ async def foods(client) -> dict[str, dict]:
     return {f["name"]: f for f in res.json()}
 
 
+async def log(client, food_id, quantity_g, meal="lunch", logged_on="2026-11-30"):
+    res = await client.post(
+        "/v1/food-logs",
+        json={"food_id": food_id, "quantity_g": quantity_g, "meal": meal, "logged_on": logged_on},
+    )
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
 # ---------- food catalogue ----------
 
 
@@ -31,6 +40,26 @@ async def test_food_search(client):
 
 
 # ---------- logging ----------
+
+
+async def test_log_food_returns_protein(client, foods):
+    entry = await log(client, foods["Paneer"]["id"], 150, meal="dinner")
+    assert entry["food_name"] == "Paneer"
+    assert Decimal(entry["protein_g"]) == Decimal("27.0")  # 18 g/100 g x 150 g
+    assert entry["meal"] == "dinner"
+
+
+async def test_log_unknown_food_is_404(client):
+    res = await client.post(
+        "/v1/food-logs",
+        json={"food_id": 99999, "quantity_g": 100, "meal": "lunch", "logged_on": "2026-11-30"},
+    )
+    assert res.status_code == 404
+
+
+async def test_cannot_delete_another_users_log(client, client_b, foods):
+    entry = await log(client, foods["Paneer"]["id"], 100)
+    assert (await client_b.delete(f"/v1/food-logs/{entry['id']}")).status_code == 404
 
 
 # ---------- daily protein view ----------

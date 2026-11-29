@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from app.models import DietType, PaymentMode, ProteinGoal
+from app.models import DietType, Meal, PaymentMode, ProteinGoal
 
 
 class ProfileOut(BaseModel):
@@ -92,3 +92,16 @@ class FoodOut(BaseModel):
     diet_type: DietType
     serving_g: int
     serving_label: str
+
+
+class FoodLogCreate(BaseModel):
+    food_id: int
+    quantity_g: int = Field(gt=0, le=5000)
+    meal: Meal
+    logged_on: date
+
+
+class FoodLogOut(FoodLogCreate):
+    id: uuid.UUID
+    food_name: str
+    protein_g: Decimal
