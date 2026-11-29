@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import {
+  CalendarIcon,
   ChartIcon,
   HomeIcon,
   LogoutIcon,
@@ -20,17 +21,18 @@ import { useAuth } from "@/lib/auth";
 /** Desktop top navigation. */
 const NAV = [
   { href: "/today", label: "Today" },
+  { href: "/calendar", label: "Calendar" },
   { href: "/protein", label: "Protein" },
   { href: "/expenses", label: "Expenses" },
   { href: "/reports", label: "Reports" },
   { href: "/settings", label: "Settings" },
 ] as const;
 
-/** Phone tab bar: the daily-use pages, in thumb reach. */
+/** Phone tab bar, in thumb reach. Logging lives behind the centre + button. */
 const TABS = [
   { href: "/today", label: "Today", Icon: HomeIcon },
-  { href: "/protein", label: "Protein", Icon: ProteinIcon },
-  { href: "/expenses", label: "Expenses", Icon: WalletIcon },
+  { href: "/calendar", label: "Calendar", Icon: CalendarIcon },
+  { href: "/reports", label: "Reports", Icon: ChartIcon },
 ] as const;
 
 const QUICK_ADD = [
@@ -39,7 +41,8 @@ const QUICK_ADD = [
 ] as const;
 
 const MORE = [
-  { href: "/reports", label: "Reports", Icon: ChartIcon },
+  { href: "/protein", label: "Protein", Icon: ProteinIcon },
+  { href: "/expenses", label: "Expenses", Icon: WalletIcon },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
 ] as const;
 

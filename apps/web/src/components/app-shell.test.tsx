@@ -35,6 +35,7 @@ describe("AppShell: desktop top navigation", () => {
     renderWithProviders(<AppShell>x</AppShell>);
     for (const [name, href] of [
       ["Today", "/today"],
+      ["Calendar", "/calendar"],
       ["Protein", "/protein"],
       ["Expenses", "/expenses"],
       ["Reports", "/reports"],
@@ -65,30 +66,30 @@ describe("AppShell: desktop top navigation", () => {
 });
 
 describe("AppShell: mobile tab bar", () => {
-  it("has Today, Protein, Expenses tabs plus quick add and More", () => {
+  it("has Today, Calendar and Reports tabs plus quick add and More", () => {
     renderWithProviders(<AppShell>x</AppShell>);
     const tabs = tabBar();
     expect(within(tabs).getByRole("link", { name: "Today" })).toHaveAttribute("href", "/today");
-    expect(within(tabs).getByRole("link", { name: "Protein" })).toHaveAttribute("href", "/protein");
-    expect(within(tabs).getByRole("link", { name: "Expenses" })).toHaveAttribute(
+    expect(within(tabs).getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "href",
-      "/expenses",
+      "/calendar",
     );
+    expect(within(tabs).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(within(tabs).getByRole("button", { name: "Quick add" })).toBeInTheDocument();
     expect(within(tabs).getByRole("button", { name: "More" })).toBeInTheDocument();
   });
 
   it("marks the current tab", () => {
-    navigation.pathname = "/protein";
+    navigation.pathname = "/calendar";
     renderWithProviders(<AppShell>x</AppShell>);
-    expect(within(tabBar()).getByRole("link", { name: "Protein" })).toHaveAttribute(
+    expect(within(tabBar()).getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "aria-current",
       "page",
     );
   });
 
   it("marks More as current on pages that live in the More menu", () => {
-    navigation.pathname = "/reports";
+    navigation.pathname = "/expenses";
     renderWithProviders(<AppShell>x</AppShell>);
     expect(within(tabBar()).getByRole("button", { name: "More" })).toHaveAttribute(
       "data-active",
@@ -115,18 +116,17 @@ describe("AppShell: mobile tab bar", () => {
     );
   });
 
-  it("More opens Reports, Settings and Log out", async () => {
+  it("More opens Protein, Expenses, Settings and Log out", async () => {
     const { user, auth } = renderWithProviders(<AppShell>x</AppShell>);
     await user.click(within(tabBar()).getByRole("button", { name: "More" }));
     const sheet = screen.getByRole("dialog", { name: "More" });
-    expect(within(sheet).getByRole("link", { name: /reports/i })).toHaveAttribute(
-      "href",
-      "/reports",
-    );
-    expect(within(sheet).getByRole("link", { name: /settings/i })).toHaveAttribute(
-      "href",
-      "/settings",
-    );
+    for (const [name, href] of [
+      [/protein/i, "/protein"],
+      [/expenses/i, "/expenses"],
+      [/settings/i, "/settings"],
+    ] as const) {
+      expect(within(sheet).getByRole("link", { name })).toHaveAttribute("href", href);
+    }
     await user.click(within(sheet).getByRole("button", { name: /log out/i }));
     expect(auth.signOut).toHaveBeenCalled();
   });
