@@ -4,7 +4,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionDep
-from app.routers import categories, profile
+from app.routers import categories, expenses, profile
 
 settings = get_settings()
 
@@ -20,6 +20,7 @@ app.add_middleware(
 
 app.include_router(profile.router)
 app.include_router(categories.router)
+app.include_router(expenses.router)
 
 
 @app.get("/health", tags=["health"])

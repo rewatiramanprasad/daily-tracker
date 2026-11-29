@@ -1,9 +1,10 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from app.models import DietType, ProteinGoal
+from app.models import DietType, PaymentMode, ProteinGoal
 
 
 class ProfileOut(BaseModel):
@@ -37,3 +38,15 @@ class CategoryCreate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
     parent_id: uuid.UUID | None = None
     icon: str | None = Field(default=None, max_length=20)
+
+
+class ExpenseCreate(BaseModel):
+    category_id: uuid.UUID
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    spent_on: date
+    payment_mode: PaymentMode = PaymentMode.upi
+    note: str | None = Field(default=None, max_length=255)
+
+
+class ExpenseOut(ExpenseCreate):
+    id: uuid.UUID
