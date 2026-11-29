@@ -11,6 +11,7 @@ export const keys = {
   proteinDay: (date: string) => ["protein-day", date] as const,
   categories: ["categories"] as const,
   expenses: (from: string, to: string) => ["expenses", from, to] as const,
+  calendar: (year: number, month: number) => ["calendar", year, month] as const,
 };
 
 /** Queries only run once we know who is signed in, so no request goes out without a token. */
@@ -71,7 +72,10 @@ export function useLogFood() {
   return useMutation({
     mutationFn: async (body: Schemas["FoodLogCreate"]) =>
       unwrap(await api.POST("/v1/food-logs", { body })),
-    onSuccess: (_data, body) => qc.invalidateQueries({ queryKey: keys.proteinDay(body.logged_on) }),
+    onSuccess: (_data, body) => {
+      qc.invalidateQueries({ queryKey: keys.proteinDay(body.logged_on) });
+      qc.invalidateQueries({ queryKey: ["calendar"] });
+    },
   });
 }
 
@@ -81,7 +85,10 @@ export function useDeleteFoodLog(date: string) {
   return useMutation({
     mutationFn: async (logId: string) =>
       unwrap(await api.DELETE("/v1/food-logs/{log_id}", { params: { path: { log_id: logId } } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.proteinDay(date) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.proteinDay(date) });
+      qc.invalidateQueries({ queryKey: ["calendar"] });
+    },
   });
 }
 
@@ -120,6 +127,7 @@ export function useExpenses(from: string, to: string) {
 function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["expenses"] });
   qc.invalidateQueries({ queryKey: ["summary"] });
+  qc.invalidateQueries({ queryKey: ["calendar"] });
 }
 
 export function useAddExpense() {
@@ -167,5 +175,17 @@ export function useYearlySummary(year: number, enabled = true) {
     queryFn: async () =>
       unwrap(await api.GET("/v1/expenses/summary/yearly", { params: { query: { year } } })),
     enabled: signedIn && enabled,
+  });
+}
+
+export function useCalendar(year: number, month: number) {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.calendar(year, month),
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/calendar", { params: { query: { year, month } } })),
+    enabled: signedIn,
+    placeholderData: (previous) => previous, // keep the old grid while the next month loads
   });
 }

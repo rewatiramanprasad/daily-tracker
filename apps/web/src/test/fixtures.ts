@@ -95,3 +95,29 @@ export function expense(overrides: Partial<Schemas["ExpenseOut"]> = {}): Schemas
     ...overrides,
   };
 }
+
+/** A calendar month where the given days have data; every other day is not logged. */
+export function calendarMonth(
+  year: number,
+  month: number,
+  data: Record<string, Partial<Schemas["CalendarDay"]>> = {},
+  target: number | null = 70,
+): Schemas["CalendarMonth"] {
+  const days = new Date(year, month, 0).getDate();
+  return {
+    year,
+    month,
+    protein_target_g: target,
+    days: Array.from({ length: days }, (_, i) => {
+      const date = `${year}-${String(month).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
+      return {
+        date,
+        protein_g: null,
+        protein_logs: 0,
+        spent: null,
+        expense_count: 0,
+        ...data[date],
+      };
+    }),
+  };
+}
