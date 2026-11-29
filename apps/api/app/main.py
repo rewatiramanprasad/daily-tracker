@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from app.config import get_settings
+from app.db import SessionDep
+
+settings = get_settings()
+
+app = FastAPI(title="Daily Tracker API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health", tags=["health"])
+async def health(session: SessionDep):
+    await session.exec(text("SELECT 1"))
+    return {"status": "ok", "database": "ok"}
