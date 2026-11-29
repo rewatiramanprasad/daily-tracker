@@ -1,26 +1,104 @@
 @import "tailwindcss";
 
+/* `dark:` utilities follow the .dark class set by next-themes, not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use semantic names (bg-card, text-muted-foreground,
+ * text-danger) instead of raw colours, so light/dark mode and future rebrands
+ * change only this file. src/styles/contrast.test.ts checks every pair against
+ * WCAG 2.2 contrast in both themes.
+ *
+ * Colour never carries meaning alone (WCAG 1.4.1): over-budget, goal-reached
+ * and similar states always pair the colour with a label, sign or icon.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f8f7;
+  --card: #ffffff;
+  --foreground: #18181b;
+  --muted: #f0f2f1;
+  --muted-foreground: #52525b;
+  --border: #e4e7e5;
+  --border-strong: #8a8f8c;
+
+  /* Brand: emerald, for health and growth */
+  --primary: #047857;
+  --primary-foreground: #ffffff;
+  --primary-soft: #ecfdf5;
+  --primary-soft-foreground: #065f46;
+
+  /* Status: goal met / near the limit / over budget */
+  --success: #047857;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-soft-foreground: #92400e;
+  --danger: #be123c;
+  --danger-soft: #fff1f2;
+  --danger-soft-foreground: #9f1239;
+}
+
+.dark {
+  --background: #0b0d0c;
+  --card: #151817;
+  --foreground: #f4f4f5;
+  --muted: #1f2321;
+  --muted-foreground: #a1a1aa;
+  --border: #2a2f2c;
+  --border-strong: #6b726e;
+
+  --primary: #34d399;
+  --primary-foreground: #022c22;
+  --primary-soft: #062e24;
+  --primary-soft-foreground: #6ee7b7;
+
+  --success: #34d399;
+  --warning: #fbbf24;
+  --warning-soft: #3a2405;
+  --warning-soft-foreground: #fcd34d;
+  --danger: #fb7185;
+  --danger-soft: #3f0a17;
+  --danger-soft-foreground: #fda4af;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-card: var(--card);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-foreground: var(--danger-soft-foreground);
+
+  /* Mukta: Latin + Devanagari (Hindi later), set up in layout.tsx */
+  --font-sans: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    /* Digits line up in columns of ₹ amounts and grams. */
+    font-variant-numeric: tabular-nums;
+  }
+  *,
+  ::before,
+  ::after {
+    @apply border-border;
+  }
 }
