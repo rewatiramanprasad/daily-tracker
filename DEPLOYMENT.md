@@ -30,7 +30,8 @@ git push -u origin main
    (the same ones as in `apps/api/.env`):
    - `DATABASE_URL`: Supabase session pooler, starting `postgresql+asyncpg://`
    - `SUPABASE_URL`: `https://<project-ref>.supabase.co`, with **no** `/rest/v1`
-   - `SUPABASE_JWT_SECRET`
+   - `SUPABASE_JWT_SECRET`: leave **empty**. This project signs tokens with ES256 keys, which
+     the API fetches from Supabase. Only very old projects need the HS256 secret here.
    - `CORS_ORIGINS`: `["https://<your-site>.vercel.app"]` (add your own domain later)
 3. **Settings → Deploy Hook**: copy the URL (keep it secret).
 4. **Settings → Auto-Deploy**: make sure it is **Off**, so only the pipeline deploys.
