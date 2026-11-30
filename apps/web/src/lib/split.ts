@@ -1,0 +1,44 @@
+import type { Schemas } from "@/lib/api/client";
+import { formatMoney, monthName } from "@/lib/format";
+
+/**
+ * Each friend's equal part of `total`, as "123.45" strings.
+ * includeMe: the bill is shared with me too (I keep any odd paisa).
+ * Otherwise I only paid for them, so their parts add up to the whole amount.
+ */
+export function equalShares(total: string, friends: number, includeMe: boolean): string[] {
+  if (friends <= 0) return [];
+  const paise = Math.round((Number(total) || 0) * 100);
+  const people = includeMe ? friends + 1 : friends;
+  const base = Math.floor(paise / people);
+  const extra = includeMe ? 0 : paise - base * people;
+  return Array.from({ length: friends }, (_, i) => ((base + (i < extra ? 1 : 0)) / 100).toFixed(2));
+}
+
+/** "2026-11-05" → "5 Nov" */
+export function shortDate(iso: string): string {
+  const [, m, d] = iso.split("-").map(Number);
+  return `${d} ${monthName(m)}`;
+}
+
+/** Plain text a friend can read in WhatsApp: when, what, their part, and the total. */
+export function statementMessage(s: Schemas["FriendStatement"], period: string): string {
+  const lines = s.items.map(
+    (i) =>
+      `• ${shortDate(i.spent_on)} · ${i.category}${i.note ? ` (${i.note})` : ""}: ` +
+      `${formatMoney(i.share)} of ${formatMoney(i.total)}`,
+  );
+  return [
+    `Hi ${s.friend.name} 👋`,
+    `Here's what I paid for you (${period}):`,
+    "",
+    ...lines,
+    "",
+    `Total: ${formatMoney(s.total_share)}`,
+  ].join("\n");
+}
+
+/** wa.me opens WhatsApp (app or web) with the text filled in; you pick the chat. */
+export function whatsappUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
