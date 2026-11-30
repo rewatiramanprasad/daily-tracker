@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card } from "@/components/ui";
 import { BudgetForm } from "./budget-form";
+import { PaymentForm } from "./payment-form";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "Settings · Daily Tracker" };
@@ -20,6 +21,14 @@ export default function SettingsPage() {
             Monthly budgets
           </h2>
           <BudgetForm />
+        </section>
+      </Card>
+      <Card>
+        <section aria-labelledby="payments-title">
+          <h2 id="payments-title" className="mb-4 font-semibold">
+            Get paid back
+          </h2>
+          <PaymentForm />
         </section>
       </Card>
       <Card>
