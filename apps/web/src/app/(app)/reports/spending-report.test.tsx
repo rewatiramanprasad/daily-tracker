@@ -21,9 +21,14 @@ const byCategory: Schemas["CategoryTotal"][] = [
   { category_id: "c-travel", name: "Travel", total: "60.00", subcategories: [] },
 ];
 
-function mockApi() {
+function mockApi(budgets: unknown[] = []) {
   const calls: string[] = [];
   server.use(
+    http.get(`${API}/v1/budgets/status`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      calls.push(`budgets ${q.get("year")}-${q.get("month")}`);
+      return HttpResponse.json(budgets);
+    }),
     http.get(`${API}/v1/expenses/summary/monthly`, ({ request }) => {
       const q = new URL(request.url).searchParams;
       calls.push(`monthly ${q.get("year")}-${q.get("month")}`);
@@ -100,5 +105,23 @@ describe("SpendingReport", () => {
     expect(screen.getByRole("button", { name: /next/i })).toBeDisabled();
     await user.click(screen.getByRole("tab", { name: /year/i }));
     expect(screen.getByRole("button", { name: /next/i })).toBeDisabled();
+  });
+
+  it("shows the month's budgets next to the breakdown", async () => {
+    const calls = mockApi([
+      {
+        category_id: "c-food",
+        name: "Food",
+        limit: "300.00",
+        spent: "340.00",
+        remaining: "-40.00",
+        percent: 100,
+        status: "over",
+      },
+    ]);
+    renderWithProviders(<SpendingReport today={TODAY} />);
+    const list = await screen.findByRole("list", { name: /^budgets$/i });
+    expect(list).toHaveTextContent("Over by ₹40.00");
+    expect(calls).toContain("budgets 2026-11");
   });
 });

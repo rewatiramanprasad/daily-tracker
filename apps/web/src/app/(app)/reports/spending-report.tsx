@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Bar } from "@/components/bar";
+import { BudgetList } from "@/components/budget-list";
 import { Button, Card, ErrorMessage, cx } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, monthLabel, monthName } from "@/lib/format";
-import { useMonthlySummary, useYearlySummary } from "@/lib/queries";
+import { useBudgetStatus, useMonthlySummary, useYearlySummary } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
 type View = "month" | "year";
@@ -24,6 +25,7 @@ function Report({ today }: { today: string }) {
   const [month, setMonth] = useState(thisMonth);
 
   const monthly = useMonthlySummary(year, month);
+  const budgets = useBudgetStatus(year, month);
   const yearly = useYearlySummary(year, view === "year");
   const summary = view === "month" ? monthly : yearly;
 
@@ -87,6 +89,12 @@ function Report({ today }: { today: string }) {
       ) : (
         <>
           {view === "year" && yearly.data && <MonthBars months={yearly.data.by_month} />}
+          {view === "month" && budgets.data && budgets.data.length > 0 && (
+            <Card>
+              <h2 className="mb-3 font-semibold">Budgets</h2>
+              <BudgetList budgets={budgets.data} />
+            </Card>
+          )}
           <CategoryBreakdown total={summary.data.total} categories={summary.data.by_category} />
         </>
       )}
