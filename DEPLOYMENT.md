@@ -36,7 +36,8 @@ Live at **https://daily-tracker-api-two.vercel.app** (`/health`, `/docs`).
    - `SUPABASE_URL`: `https://<project-ref>.supabase.co`, with **no** `/rest/v1`
    - `SUPABASE_JWT_SECRET`: leave **empty**. This project signs tokens with ES256 keys, which
      the API fetches from Supabase. Only very old projects need the HS256 secret here.
-   - `CORS_ORIGINS`: `["https://<your-site>.vercel.app"]`, the website's address
+   - `CORS_ORIGINS`: `["https://daily-tracker-web-vert.vercel.app"]`, the website's address
+     (exact, no trailing slash; without it the browser blocks every API call)
 3. `apps/api/vercel.json` runs the function in **Sydney (`syd1`)**, next to the Supabase
    database (`ap-southeast-2`); each query would otherwise cross the Pacific. It also turns off
    Vercel's own Git deploys, so only the pipeline deploys, *after* migrations.
@@ -44,9 +45,14 @@ Live at **https://daily-tracker-api-two.vercel.app** (`/health`, `/docs`).
 
 ### 3. Vercel (website)
 
+Live at **https://daily-tracker-web-vert.vercel.app**.
+
+
 1. **Add New → Project**, import the repo, set **Root Directory** to `apps/web`.
 2. **Settings → Environment Variables (Production)**:
-   - `NEXT_PUBLIC_API_URL`: `https://daily-tracker-api-two.vercel.app`
+   - `NEXT_PUBLIC_API_URL`: `https://daily-tracker-api-two.vercel.app`. `NEXT_PUBLIC_*` values
+     are baked in at build time: after adding or changing one, **redeploy**. If it's missing,
+     the site calls `http://localhost:8000`.
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the publishable/anon key only
 3. `apps/web/vercel.json` turns off Vercel's own Git deploys, so only the pipeline deploys.
@@ -71,7 +77,7 @@ if you want to approve each deploy). Then add:
 | Secret | `VERCEL_API_PROJECT_ID` | API project's `projectId` (step 2) |
 | Secret | `VERCEL_PROJECT_ID` | website project's `projectId` (step 3) |
 | Variable | `API_URL` | `https://daily-tracker-api-two.vercel.app` |
-| Variable | `WEB_URL` | Vercel production URL, no trailing slash |
+| Variable | `WEB_URL` | `https://daily-tracker-web-vert.vercel.app` |
 
 Repository secrets (not environment) for the keep-alive job: `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
 
