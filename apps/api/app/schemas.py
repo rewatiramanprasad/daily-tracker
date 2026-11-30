@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models import DietType, Meal, PaymentMode, ProteinGoal
+from app.services.outfit import ZodiacSign
 
 
 class ProfileOut(BaseModel):
@@ -15,7 +16,7 @@ class ProfileOut(BaseModel):
     weight_kg: Decimal | None
     protein_goal: ProteinGoal
     diet_type: DietType
-    zodiac_sign: str | None
+    zodiac_sign: ZodiacSign | None
     currency: str
     upi_id: str | None
     upi_mobile: str | None
@@ -30,7 +31,7 @@ class ProfileUpdate(BaseModel):
     weight_kg: Decimal | None = Field(default=None, gt=20, lt=400)
     protein_goal: ProteinGoal | None = None
     diet_type: DietType | None = None
-    zodiac_sign: str | None = Field(default=None, max_length=20)
+    zodiac_sign: ZodiacSign | None = None
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     upi_id: str | None = None  # "name@bank"; empty string clears it
     upi_mobile: str | None = None  # Indian mobile, any common format; empty clears it
@@ -316,3 +317,20 @@ class HabitDay(HabitOut):
 
 class HabitCountIn(BaseModel):
     count: int = Field(ge=0, le=999)
+
+
+class ColourOut(BaseModel):
+    name: str
+    hex: str
+
+
+class OutfitOut(BaseModel):
+    date: date
+    sign: ZodiacSign | None
+    weekday: str
+    planet: str  # rules the weekday
+    wear: ColourOut
+    accent: ColourOut | None
+    day_colours: list[ColourOut]
+    sign_colours: list[ColourOut]
+    planet_day: bool  # the sign's own planet rules today
