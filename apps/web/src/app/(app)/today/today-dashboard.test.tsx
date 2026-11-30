@@ -23,6 +23,13 @@ function mockApi(
       HttpResponse.json(profile({ display_name: name, weight_kg: weight })),
     ),
     http.get(`${API}/v1/protein/day`, () => HttpResponse.json(proteinDay())),
+    http.get(`${API}/v1/outfit`, () =>
+      HttpResponse.json({
+        date: TODAY, sign: null, weekday: "Monday", planet: "Moon",
+        wear: { name: "White", hex: "#F8FAFC" }, accent: null,
+        day_colours: [], sign_colours: [], planet_day: false,
+      }),
+    ),
     http.get(`${API}/v1/habits`, ({ request }) => {
       seen.habits = new URL(request.url).searchParams.get("date")!;
       return HttpResponse.json(habits);
@@ -157,5 +164,12 @@ describe("TodayDashboard", () => {
       "href",
       "/habits",
     );
+  });
+
+  it("suggests today's outfit colour", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const card = await screen.findByRole("region", { name: /today's colour/i });
+    expect(await within(card).findByText("Wear White")).toBeInTheDocument();
   });
 });

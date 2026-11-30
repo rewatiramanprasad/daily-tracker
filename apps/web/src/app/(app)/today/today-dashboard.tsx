@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BudgetList } from "@/components/budget-list";
 import { HabitRow } from "@/components/habit-row";
+import { OutfitCard } from "@/components/outfit-card";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Card, ErrorMessage } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
@@ -67,6 +68,8 @@ function Dashboard({ today }: { today: string }) {
       )}
 
       <HabitsCard today={today} />
+
+      <OutfitCard today={today} />
 
       <Card>
         <div className="mb-3 flex items-center justify-between">
