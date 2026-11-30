@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -30,4 +32,5 @@ app.include_router(budgets.router)
 @app.get("/health", tags=["health"])
 async def health(session: SessionDep):
     await session.exec(text("SELECT 1"))
-    return {"status": "ok", "database": "ok"}
+    # Render sets RENDER_GIT_COMMIT. The deploy pipeline waits for it to match the pushed commit.
+    return {"status": "ok", "database": "ok", "version": os.getenv("RENDER_GIT_COMMIT", "dev")}
