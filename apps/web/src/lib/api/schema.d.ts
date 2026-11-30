@@ -483,6 +483,23 @@ export interface paths {
         patch: operations["update_me_v1_me_patch"];
         trace?: never;
     };
+    "/v1/outfit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outfit Of The Day */
+        get: operations["outfit_of_the_day_v1_outfit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/protein/day": {
         parameters: {
             query?: never;
@@ -630,6 +647,13 @@ export interface components {
             subcategories: components["schemas"]["SubcategoryTotal"][];
             /** Total */
             total: string;
+        };
+        /** ColourOut */
+        ColourOut: {
+            /** Hex */
+            hex: string;
+            /** Name */
+            name: string;
         };
         /**
          * DietType
@@ -886,6 +910,27 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** OutfitOut */
+        OutfitOut: {
+            accent: components["schemas"]["ColourOut"] | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Colours */
+            day_colours: components["schemas"]["ColourOut"][];
+            /** Planet */
+            planet: string;
+            /** Planet Day */
+            planet_day: boolean;
+            sign: components["schemas"]["ZodiacSign"] | null;
+            /** Sign Colours */
+            sign_colours: components["schemas"]["ColourOut"][];
+            wear: components["schemas"]["ColourOut"];
+            /** Weekday */
+            weekday: string;
+        };
         /** PaidIn */
         PaidIn: {
             /** Paid */
@@ -917,8 +962,7 @@ export interface components {
             upi_mobile: string | null;
             /** Weight Kg */
             weight_kg: string | null;
-            /** Zodiac Sign */
-            zodiac_sign: string | null;
+            zodiac_sign: components["schemas"]["ZodiacSign"] | null;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -934,8 +978,7 @@ export interface components {
             upi_mobile?: string | null;
             /** Weight Kg */
             weight_kg?: number | string | null;
-            /** Zodiac Sign */
-            zodiac_sign?: string | null;
+            zodiac_sign?: components["schemas"]["ZodiacSign"] | null;
         };
         /** ProteinDay */
         ProteinDay: {
@@ -1069,6 +1112,11 @@ export interface components {
             /** Year */
             year: number;
         };
+        /**
+         * ZodiacSign
+         * @enum {string}
+         */
+        ZodiacSign: "aries" | "taurus" | "gemini" | "cancer" | "leo" | "virgo" | "libra" | "scorpio" | "sagittarius" | "capricorn" | "aquarius" | "pisces";
     };
     responses: never;
     parameters: never;
@@ -2037,6 +2085,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outfit_of_the_day_v1_outfit_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitOut"];
                 };
             };
             /** @description Validation Error */

@@ -286,6 +286,24 @@
         "title": "CategoryTotal",
         "type": "object"
       },
+      "ColourOut": {
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "hex"
+        ],
+        "title": "ColourOut",
+        "type": "object"
+      },
       "DietType": {
         "enum": [
           "vegan",
@@ -942,6 +960,77 @@
         "title": "MonthlySummary",
         "type": "object"
       },
+      "OutfitOut": {
+        "properties": {
+          "accent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColourOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "day_colours": {
+            "items": {
+              "$ref": "#/components/schemas/ColourOut"
+            },
+            "title": "Day Colours",
+            "type": "array"
+          },
+          "planet": {
+            "title": "Planet",
+            "type": "string"
+          },
+          "planet_day": {
+            "title": "Planet Day",
+            "type": "boolean"
+          },
+          "sign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZodiacSign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sign_colours": {
+            "items": {
+              "$ref": "#/components/schemas/ColourOut"
+            },
+            "title": "Sign Colours",
+            "type": "array"
+          },
+          "wear": {
+            "$ref": "#/components/schemas/ColourOut"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "sign",
+          "weekday",
+          "planet",
+          "wear",
+          "accent",
+          "day_colours",
+          "sign_colours",
+          "planet_day"
+        ],
+        "title": "OutfitOut",
+        "type": "object"
+      },
       "PaidIn": {
         "properties": {
           "paid": {
@@ -1041,13 +1130,12 @@
           "zodiac_sign": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ZodiacSign"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Zodiac Sign"
+            ]
           }
         },
         "required": [
@@ -1153,14 +1241,12 @@
           "zodiac_sign": {
             "anyOf": [
               {
-                "maxLength": 20,
-                "type": "string"
+                "$ref": "#/components/schemas/ZodiacSign"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Zodiac Sign"
+            ]
           }
         },
         "title": "ProfileUpdate",
@@ -1495,6 +1581,24 @@
         ],
         "title": "YearlySummary",
         "type": "object"
+      },
+      "ZodiacSign": {
+        "enum": [
+          "aries",
+          "taurus",
+          "gemini",
+          "cancer",
+          "leo",
+          "virgo",
+          "libra",
+          "scorpio",
+          "sagittarius",
+          "capricorn",
+          "aquarius",
+          "pisces"
+        ],
+        "title": "ZodiacSign",
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -3075,6 +3179,54 @@
         "summary": "Update Me",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/v1/outfit": {
+      "get": {
+        "operationId": "outfit_of_the_day_v1_outfit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutfitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Outfit Of The Day",
+        "tags": [
+          "outfit"
         ]
       }
     },
