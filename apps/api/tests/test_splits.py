@@ -194,3 +194,88 @@ async def test_statement_of_someone_elses_friend_is_404(client, client_b, lunch)
         f"/v1/friends/{rahul['id']}/statement", params={"from": "2026-11-01", "to": "2026-11-30"}
     )
     assert res.status_code == 404
+
+
+# ---------- mark as paid ----------
+
+
+async def rahul_statement(client, start="2026-11-01", end="2026-11-30"):
+    rahul = next(f for f in (await client.get("/v1/friends")).json() if f["name"] == "Rahul")
+    res = await client.get(
+        f"/v1/friends/{rahul['id']}/statement", params={"from": start, "to": end}
+    )
+    return rahul, res.json()
+
+
+@pytest.fixture
+async def two_lunches(client, lunch):
+    await add(client, lunch, "300", [{"friend_name": "Rahul", "amount": "150"}], "2026-11-05")
+    await add(client, lunch, "80", [{"friend_name": "Rahul", "amount": "40"}], "2026-11-20")
+
+
+async def test_new_shares_are_unpaid(client, two_lunches):
+    _, body = await rahul_statement(client)
+    assert [i["paid"] for i in body["items"]] == [False, False]
+    assert Decimal(body["total_share"]) == Decimal("190")
+    assert Decimal(body["total_paid"]) == Decimal("0")
+
+
+async def test_mark_one_share_paid_and_undo(client, two_lunches):
+    _, body = await rahul_statement(client)
+    split_id = body["items"][0]["split_id"]
+
+    res = await client.put(f"/v1/splits/{split_id}/paid", json={"paid": True})
+    assert res.status_code == 204
+    _, body = await rahul_statement(client)
+    assert [i["paid"] for i in body["items"]] == [True, False]
+    assert Decimal(body["total_share"]) == Decimal("40")  # still owed
+    assert Decimal(body["total_paid"]) == Decimal("150")
+
+    await client.put(f"/v1/splits/{split_id}/paid", json={"paid": False})
+    _, body = await rahul_statement(client)
+    assert Decimal(body["total_share"]) == Decimal("190")
+
+
+async def test_settle_up_marks_everything_in_the_period_paid(client, two_lunches, lunch):
+    await add(client, lunch, "500", [{"friend_name": "Rahul", "amount": "250"}], "2026-10-31")
+    rahul, _ = await rahul_statement(client)
+    res = await client.post(
+        f"/v1/friends/{rahul['id']}/settle", params={"from": "2026-11-01", "to": "2026-11-30"}
+    )
+    assert res.status_code == 200
+    assert Decimal(res.json()["total_share"]) == Decimal("0")
+    assert all(i["paid"] for i in res.json()["items"])
+    # October is outside the period, so still owed
+    _, october = await rahul_statement(client, "2026-10-01", "2026-10-31")
+    assert Decimal(october["total_share"]) == Decimal("250")
+
+
+async def test_friends_list_shows_what_each_still_owes_in_total(client, two_lunches, lunch):
+    await add(client, lunch, "100", [{"friend_name": "Amit", "amount": "50"}])
+    _, body = await rahul_statement(client)
+    await client.put(f"/v1/splits/{body['items'][0]['split_id']}/paid", json={"paid": True})
+    owes = {f["name"]: Decimal(f["owes"]) for f in (await client.get("/v1/friends")).json()}
+    assert owes == {"Amit": Decimal("50"), "Rahul": Decimal("40")}
+
+
+async def test_expense_list_shows_which_shares_are_paid(client, two_lunches):
+    _, body = await rahul_statement(client)
+    await client.put(f"/v1/splits/{body['items'][0]['split_id']}/paid", json={"paid": True})
+    expenses = (
+        await client.get("/v1/expenses", params={"from": "2026-11-01", "to": "2026-11-30"})
+    ).json()
+    paid = {e["spent_on"]: e["splits"][0]["paid"] for e in expenses}
+    assert paid == {"2026-11-05": True, "2026-11-20": False}
+
+
+async def test_cannot_mark_someone_elses_share(client, client_b, two_lunches):
+    _, body = await rahul_statement(client)
+    split_id = body["items"][0]["split_id"]
+    assert (
+        await client_b.put(f"/v1/splits/{split_id}/paid", json={"paid": True})
+    ).status_code == 404
+    rahul, _ = await rahul_statement(client)
+    res = await client_b.post(
+        f"/v1/friends/{rahul['id']}/settle", params={"from": "2026-11-01", "to": "2026-11-30"}
+    )
+    assert res.status_code == 404

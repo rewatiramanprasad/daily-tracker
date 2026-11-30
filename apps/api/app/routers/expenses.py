@@ -56,7 +56,12 @@ async def _with_splits(session: SessionDep, expenses: list[Expense]) -> list[Exp
     splits: dict[uuid.UUID, list[SplitOut]] = defaultdict(list)
     for split, friend in rows:
         splits[split.expense_id].append(
-            SplitOut(friend_id=friend.id, friend_name=friend.name, amount=split.amount)
+            SplitOut(
+                friend_id=friend.id,
+                friend_name=friend.name,
+                amount=split.amount,
+                paid=split.paid_at is not None,
+            )
         )
     return [
         ExpenseOut.model_validate(e, from_attributes=True).model_copy(

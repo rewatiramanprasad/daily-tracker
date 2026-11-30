@@ -155,6 +155,7 @@ class ExpenseSplit(SQLModel, table=True):
     expense_id: uuid.UUID = Field(foreign_key="expenses.id", index=True, ondelete="CASCADE")
     friend_id: uuid.UUID = Field(foreign_key="friends.id", index=True, ondelete="CASCADE")
     amount: Decimal = Field(sa_type=Numeric(12, 2))
+    paid_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))  # None = owed
 
 
 class Budget(SQLModel, table=True):

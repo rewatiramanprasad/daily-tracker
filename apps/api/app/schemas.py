@@ -62,6 +62,7 @@ class SplitOut(BaseModel):
     friend_id: uuid.UUID
     friend_name: str
     amount: Decimal
+    paid: bool = False
 
 
 class ExpenseBase(BaseModel):
@@ -95,19 +96,30 @@ class FriendOut(BaseModel):
     name: str
 
 
+class FriendSummary(FriendOut):
+    owes: Decimal  # every unpaid share, all time
+
+
 class StatementItem(BaseModel):
+    split_id: uuid.UUID
     expense_id: uuid.UUID
     spent_on: date
     category: str  # "Food › Lunch"
     note: str | None
     total: Decimal  # what the user paid
-    share: Decimal  # what this friend owes
+    share: Decimal  # this friend's part
+    paid: bool
 
 
 class FriendStatement(BaseModel):
     friend: FriendOut
     items: list[StatementItem]
-    total_share: Decimal
+    total_share: Decimal  # still owed (unpaid items only)
+    total_paid: Decimal
+
+
+class PaidIn(BaseModel):
+    paid: bool
 
 
 class SubcategoryTotal(BaseModel):
