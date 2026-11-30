@@ -590,6 +590,10 @@
             "title": "Items",
             "type": "array"
           },
+          "total_paid": {
+            "title": "Total Paid",
+            "type": "string"
+          },
           "total_share": {
             "title": "Total Share",
             "type": "string"
@@ -598,9 +602,34 @@
         "required": [
           "friend",
           "items",
-          "total_share"
+          "total_share",
+          "total_paid"
         ],
         "title": "FriendStatement",
+        "type": "object"
+      },
+      "FriendSummary": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owes": {
+            "title": "Owes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owes"
+        ],
+        "title": "FriendSummary",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -673,6 +702,19 @@
           "by_category"
         ],
         "title": "MonthlySummary",
+        "type": "object"
+      },
+      "PaidIn": {
+        "properties": {
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paid"
+        ],
+        "title": "PaidIn",
         "type": "object"
       },
       "PaymentMode": {
@@ -972,6 +1014,11 @@
           "friend_name": {
             "title": "Friend Name",
             "type": "string"
+          },
+          "paid": {
+            "default": false,
+            "title": "Paid",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1004,6 +1051,10 @@
             ],
             "title": "Note"
           },
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          },
           "share": {
             "title": "Share",
             "type": "string"
@@ -1013,18 +1064,25 @@
             "title": "Spent On",
             "type": "string"
           },
+          "split_id": {
+            "format": "uuid",
+            "title": "Split Id",
+            "type": "string"
+          },
           "total": {
             "title": "Total",
             "type": "string"
           }
         },
         "required": [
+          "split_id",
           "expense_id",
           "spent_on",
           "category",
           "note",
           "total",
-          "share"
+          "share",
+          "paid"
         ],
         "title": "StatementItem",
         "type": "object"
@@ -2235,7 +2293,7 @@
     },
     "/v1/friends": {
       "get": {
-        "description": "Everyone the user has split with, A\u2013Z. The web app offers these names when typing.",
+        "description": "Everyone the user has split with, A\u2013Z, with what each still owes.\nThe web app offers these names when typing, so they stay consistent.",
         "operationId": "list_friends_v1_friends_get",
         "responses": {
           "200": {
@@ -2243,7 +2301,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FriendOut"
+                    "$ref": "#/components/schemas/FriendSummary"
                   },
                   "title": "Response List Friends V1 Friends Get",
                   "type": "array"
@@ -2264,9 +2322,78 @@
         ]
       }
     },
+    "/v1/friends/{friend_id}/settle": {
+      "post": {
+        "description": "Mark every unpaid share in the period as paid (\"they paid me back\").",
+        "operationId": "settle_up_v1_friends__friend_id__settle_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Settle Up",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
     "/v1/friends/{friend_id}/statement": {
       "get": {
-        "description": "What this friend owes for expenses between `from` and `to` (inclusive), oldest first.",
+        "description": "This friend's shares between `from` and `to` (inclusive), oldest first.",
         "operationId": "statement_v1_friends__friend_id__statement_get",
         "parameters": [
           {
@@ -2450,6 +2577,58 @@
         "summary": "Protein Day",
         "tags": [
           "protein"
+        ]
+      }
+    },
+    "/v1/splits/{split_id}/paid": {
+      "put": {
+        "description": "Mark one share paid, or undo it.",
+        "operationId": "set_paid_v1_splits__split_id__paid_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "split_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Split Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaidIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Paid",
+        "tags": [
+          "friends"
         ]
       }
     }

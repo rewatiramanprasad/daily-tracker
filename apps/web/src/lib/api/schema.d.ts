@@ -351,11 +351,32 @@ export interface paths {
         };
         /**
          * List Friends
-         * @description Everyone the user has split with, A–Z. The web app offers these names when typing.
+         * @description Everyone the user has split with, A–Z, with what each still owes.
+         *     The web app offers these names when typing, so they stay consistent.
          */
         get: operations["list_friends_v1_friends_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Up
+         * @description Mark every unpaid share in the period as paid ("they paid me back").
+         */
+        post: operations["settle_up_v1_friends__friend_id__settle_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -371,7 +392,7 @@ export interface paths {
         };
         /**
          * Statement
-         * @description What this friend owes for expenses between `from` and `to` (inclusive), oldest first.
+         * @description This friend's shares between `from` and `to` (inclusive), oldest first.
          */
         get: operations["statement_v1_friends__friend_id__statement_get"];
         put?: never;
@@ -416,6 +437,26 @@ export interface paths {
          */
         get: operations["protein_day_v1_protein_day_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/splits/{split_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Paid
+         * @description Mark one share paid, or undo it.
+         */
+        put: operations["set_paid_v1_splits__split_id__paid_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -666,8 +707,22 @@ export interface components {
             friend: components["schemas"]["FriendOut"];
             /** Items */
             items: components["schemas"]["StatementItem"][];
+            /** Total Paid */
+            total_paid: string;
             /** Total Share */
             total_share: string;
+        };
+        /** FriendSummary */
+        FriendSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owes */
+            owes: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -696,6 +751,11 @@ export interface components {
             total: string;
             /** Year */
             year: number;
+        };
+        /** PaidIn */
+        PaidIn: {
+            /** Paid */
+            paid: boolean;
         };
         /**
          * PaymentMode
@@ -784,6 +844,11 @@ export interface components {
             friend_id: string;
             /** Friend Name */
             friend_name: string;
+            /**
+             * Paid
+             * @default false
+             */
+            paid: boolean;
         };
         /** StatementItem */
         StatementItem: {
@@ -796,6 +861,8 @@ export interface components {
             expense_id: string;
             /** Note */
             note: string | null;
+            /** Paid */
+            paid: boolean;
             /** Share */
             share: string;
             /**
@@ -803,6 +870,11 @@ export interface components {
              * Format: date
              */
             spent_on: string;
+            /**
+             * Split Id
+             * Format: uuid
+             */
+            split_id: string;
             /** Total */
             total: string;
         };
@@ -1546,7 +1618,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FriendOut"][];
+                    "application/json": components["schemas"]["FriendSummary"][];
+                };
+            };
+        };
+    };
+    settle_up_v1_friends__friend_id__settle_post: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1657,6 +1763,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProteinDay"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_paid_v1_splits__split_id__paid_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                split_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
