@@ -22,6 +22,7 @@ function mockApi(day = proteinDay()) {
     }),
     http.get(`${API}/v1/foods/recent`, () => HttpResponse.json([])),
     http.get(`${API}/v1/favorites`, () => HttpResponse.json([])),
+    http.get(`${API}/v1/fridge`, () => HttpResponse.json([])),
   );
   return calls;
 }
@@ -71,7 +72,7 @@ describe("ProteinTracker", () => {
   it("only offers foods that fit the user's diet", async () => {
     const calls = mockApi();
     renderWithProviders(<ProteinTracker date={DATE} />);
-    await screen.findByRole("option", { name: /paneer/i });
+    await screen.findByRole("option", { name: /^paneer \(/i }); // the log form, not the fridge picker
     expect(calls.foodsDiet).toBe("veg");
   });
 
@@ -85,12 +86,13 @@ describe("ProteinTracker", () => {
       }),
     );
     const { user } = renderWithProviders(<ProteinTracker date={DATE} />);
-    await screen.findByRole("option", { name: /moong/i });
+    await screen.findByRole("option", { name: /^moong.*\(1 katori\)/i });
     await user.selectOptions(screen.getByLabelText(/^food$/i), "2");
     await user.clear(screen.getByLabelText(/servings/i));
     await user.type(screen.getByLabelText(/servings/i), "2");
     await user.selectOptions(screen.getByLabelText(/meal/i), "dinner");
-    await user.click(screen.getByRole("button", { name: /add/i }));
+    const form = screen.getByLabelText(/^food$/i).closest("form")!;
+    await user.click(within(form).getByRole("button", { name: /add/i }));
     await waitFor(() =>
       expect(posted).toEqual({ food_id: 2, quantity_g: 300, meal: "dinner", logged_on: DATE }),
     );
