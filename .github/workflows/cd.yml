@@ -1,0 +1,124 @@
+name: CI/CD
+
+# Every push to main (including merged pull requests):
+#   1. CI (same checks as every branch)
+#   2. Database migrations on Supabase
+#   3. Deploy the API to Render and wait until the new commit is live
+#   4. Deploy the website to Vercel
+# Nothing deploys unless every earlier step passed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production deploy at a time, in order. Never cancel one halfway.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  migrate:
+    name: Migrate database
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --locked --no-dev
+      - name: alembic upgrade head
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "::error::Secret DATABASE_URL is not set"; exit 1; }
+          uv run --no-dev alembic upgrade head
+          uv run --no-dev alembic current
+
+  deploy-api:
+    name: Deploy API (Render)
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: Trigger the deploy of this exact commit
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$HOOK" || { echo "::error::Secret RENDER_DEPLOY_HOOK_URL is not set"; exit 1; }
+          curl -fsS -X POST "${HOOK}&ref=${GITHUB_SHA}" > /dev/null
+          echo "Deploy of ${GITHUB_SHA::7} requested"
+      - name: Wait until /health reports the new commit
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          test -n "$API_URL" || { echo "::error::Variable API_URL is not set"; exit 1; }
+          for i in $(seq 1 90); do
+            body=$(curl -fsS --max-time 30 "$API_URL/health" || true)
+            version=$(echo "$body" | jq -r '.version // empty' 2>/dev/null || true)
+            if [ "$version" = "$GITHUB_SHA" ]; then
+              echo "API is live on ${GITHUB_SHA::7}: $body"
+              exit 0
+            fi
+            echo "[$i/90] live version: ${version:-unreachable}, waiting…"
+            sleep 10
+          done
+          echo "::error::The API did not report ${GITHUB_SHA::7} within 15 minutes. Check the Render logs."
+          exit 1
+
+  deploy-web:
+    name: Deploy website (Vercel)
+    needs: deploy-api
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Check secrets
+        run: |
+          for v in VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_TOKEN; do
+            test -n "${!v}" || { echo "::error::Secret $v is not set"; exit 1; }
+          done
+      # Runs from the repo root; the Vercel project's Root Directory is apps/web.
+      - run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+      - id: deploy
+        run: |
+          url=$(npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### 🚀 Deployed ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Website: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test the public site
+        env:
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: |
+          # The unique deployment URL may sit behind Vercel login, so test the public address.
+          test -n "$WEB_URL" || { echo "::warning::Variable WEB_URL not set, skipping smoke test"; exit 0; }
+          for path in / /login; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 "$WEB_URL$path")
+            echo "$path → $code"
+            test "$code" = 200
+          done
