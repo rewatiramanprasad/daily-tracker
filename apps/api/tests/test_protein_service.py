@@ -69,3 +69,15 @@ def test_caps_servings_per_food_to_keep_variety():
 def test_nothing_to_suggest_when_goal_met():
     assert suggest_combo(CATALOGUE, DietType.veg, Decimal(0)) == []
     assert suggest_combo(CATALOGUE, DietType.veg, Decimal(-5)) == []
+
+
+def test_fridge_foods_come_first_so_they_get_used():
+    fridge = {id(CATALOGUE[3])}  # dal is in the fridge
+    picks = suggest_combo(CATALOGUE, DietType.veg, Decimal(10), prefer=lambda f: id(f) in fridge)
+    # Dal (10.5 g per serving) covers it, even though paneer has more protein.
+    assert [(p.food.name, p.servings) for p in picks] == [("Dal", 1)]
+
+
+def test_fridge_foods_still_respect_diet():
+    picks = suggest_combo(CATALOGUE, DietType.veg, Decimal(20), prefer=lambda f: f.name == "Egg")
+    assert "Egg" not in {p.food.name for p in picks}

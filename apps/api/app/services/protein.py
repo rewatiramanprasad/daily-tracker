@@ -1,4 +1,5 @@
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -37,16 +38,22 @@ class Suggestion:
     protein_g: Decimal
 
 
-def suggest_combo(foods: list[Food], diet: DietType, remaining_g: Decimal) -> list[Suggestion]:
+def suggest_combo(
+    foods: list[Food],
+    diet: DietType,
+    remaining_g: Decimal,
+    prefer: Callable[[Food], bool] = lambda _food: False,
+) -> list[Suggestion]:
     """Greedy: pick the most protein-dense foods (per serving) the user can eat,
     up to MAX_SERVINGS_PER_FOOD each, until the remaining protein is covered.
-    Mixes several foods rather than "eat 5 scoops of whey"."""
+    Mixes several foods rather than "eat 5 scoops of whey".
+    Foods where `prefer` is true (already in the fridge) are picked first."""
     if remaining_g <= 0:
         return []
     allowed = ALLOWED_DIETS[diet]
     candidates = sorted(
         (f for f in foods if f.diet_type in allowed),
-        key=lambda f: protein_in(f, f.serving_g),
+        key=lambda f: (prefer(f), protein_in(f, f.serving_g)),
         reverse=True,
     )
     picks: list[Suggestion] = []
