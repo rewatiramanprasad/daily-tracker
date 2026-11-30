@@ -40,6 +40,7 @@ describe("SettingsForm", () => {
       weight_kg: 72.5,
       protein_goal: "active",
       diet_type: "veg",
+      zodiac_sign: null,
     });
   });
 
@@ -67,5 +68,23 @@ describe("SettingsForm", () => {
     const weight = await screen.findByLabelText(/weight/i);
     expect(weight).toHaveAttribute("min", "21");
     expect(weight).toHaveAttribute("max", "399");
+  });
+
+  it("sets the zodiac sign used for today's colour", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/v1/me`, () => HttpResponse.json(profile({ zodiac_sign: "leo" }))),
+      http.patch(`${API}/v1/me`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(profile({ zodiac_sign: "pisces" }));
+      }),
+    );
+    const { user } = renderWithProviders(<SettingsForm />);
+    const sign = await screen.findByLabelText(/zodiac sign/i);
+    expect(sign).toHaveValue("leo");
+    await user.selectOptions(sign, "pisces");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await screen.findByRole("status");
+    expect(body).toMatchObject({ zodiac_sign: "pisces" });
   });
 });
