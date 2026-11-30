@@ -4,7 +4,7 @@
 push to any branch ─► CI  (API lint + tests + migrations on Postgres, web lint + types + tests + build,
                            API ↔ web types in sync)
 
-merge/push to main ─► CI ─► migrate Supabase ─► deploy API (Render) ─► deploy web (Vercel)
+merge/push to main ─► CI ─► migrate Supabase ─► deploy API (Vercel) ─► deploy web (Vercel)
                            each step runs only if the one before passed
 ```
 
@@ -23,24 +23,30 @@ git remote add origin git@github.com:<you>/daily-tracker.git
 git push -u origin main
 ```
 
-### 2. Render (API)
+### 2. Vercel (API)
 
-1. **New → Blueprint**, pick the repo. It reads `render.yaml` and creates `daily-tracker-api`.
-2. In the service's **Environment** tab, fill in the four `sync: false` values
-   (the same ones as in `apps/api/.env`):
-   - `DATABASE_URL`: Supabase session pooler, starting `postgresql+asyncpg://`
+Live at **https://daily-tracker-api-two.vercel.app** (`/health`, `/docs`).
+
+1. **Add New → Project**, import the repo, set **Root Directory** to `apps/api`. Vercel detects
+   FastAPI (`app/main.py`) and installs from `pyproject.toml`.
+2. **Settings → Environment Variables (Production)**, the same values as `apps/api/.env`:
+   - `DATABASE_URL`: Supabase **transaction pooler** (port `6543`), starting
+     `postgresql+asyncpg://`. Serverless opens a connection per request, and the transaction
+     pooler is built for that. (Session pooler on `5432` also works, with fewer connections.)
    - `SUPABASE_URL`: `https://<project-ref>.supabase.co`, with **no** `/rest/v1`
    - `SUPABASE_JWT_SECRET`: leave **empty**. This project signs tokens with ES256 keys, which
      the API fetches from Supabase. Only very old projects need the HS256 secret here.
-   - `CORS_ORIGINS`: `["https://<your-site>.vercel.app"]` (add your own domain later)
-3. **Settings → Deploy Hook**: copy the URL (keep it secret).
-4. **Settings → Auto-Deploy**: make sure it is **Off**, so only the pipeline deploys.
+   - `CORS_ORIGINS`: `["https://<your-site>.vercel.app"]`, the website's address
+3. `apps/api/vercel.json` runs the function in **Sydney (`syd1`)**, next to the Supabase
+   database (`ap-southeast-2`); each query would otherwise cross the Pacific. It also turns off
+   Vercel's own Git deploys, so only the pipeline deploys, *after* migrations.
+4. Get the project ID: run `npx vercel link` inside `apps/api` and read `.vercel/project.json`.
 
 ### 3. Vercel (website)
 
 1. **Add New → Project**, import the repo, set **Root Directory** to `apps/web`.
 2. **Settings → Environment Variables (Production)**:
-   - `NEXT_PUBLIC_API_URL`: the Render URL, e.g. `https://daily-tracker-api.onrender.com`
+   - `NEXT_PUBLIC_API_URL`: `https://daily-tracker-api-two.vercel.app`
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the publishable/anon key only
 3. `apps/web/vercel.json` turns off Vercel's own Git deploys, so only the pipeline deploys.
@@ -59,12 +65,12 @@ if you want to approve each deploy). Then add:
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `DATABASE_URL` | same as Render (used to run migrations) |
-| Secret | `RENDER_DEPLOY_HOOK_URL` | from Render step 3 |
+| Secret | `DATABASE_URL` | same as the API project (used to run migrations) |
 | Secret | `VERCEL_TOKEN` | from Vercel step 4 |
-| Secret | `VERCEL_ORG_ID` | `orgId` |
-| Secret | `VERCEL_PROJECT_ID` | `projectId` |
-| Variable | `API_URL` | Render URL, no trailing slash |
+| Secret | `VERCEL_ORG_ID` | `orgId` (same for both projects) |
+| Secret | `VERCEL_API_PROJECT_ID` | API project's `projectId` (step 2) |
+| Secret | `VERCEL_PROJECT_ID` | website project's `projectId` (step 3) |
+| Variable | `API_URL` | `https://daily-tracker-api-two.vercel.app` |
 | Variable | `WEB_URL` | Vercel production URL, no trailing slash |
 
 Repository secrets (not environment) for the keep-alive job: `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
@@ -89,7 +95,7 @@ git push -u origin feat/something     # CI runs
 - **Migrations run before the new API starts**, so the old API briefly runs on the new schema.
   Keep migrations backwards compatible: add columns and tables freely; to rename or drop,
   first ship code that no longer uses the old one, then remove it in a later deploy.
-- **Render's free plan sleeps** after about 15 minutes idle. The first request then takes
-  30–60 s, and the deploy job's wait covers that.
-- **Rollback**: Render → Deploys → pick an older deploy → Redeploy; Vercel → Deployments →
-  … → Promote to Production. Neither undoes a migration.
+- **Cold starts**: after a quiet spell the first API request takes a few seconds while
+  Vercel starts the Python function. Later requests are fast.
+- **Rollback**: in either Vercel project, Deployments → pick an older one → … → Promote to
+  Production. This does not undo a migration.
