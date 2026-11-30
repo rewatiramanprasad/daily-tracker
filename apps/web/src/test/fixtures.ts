@@ -61,7 +61,7 @@ export function proteinDay(overrides: Partial<Schemas["ProteinDay"]> = {}): Sche
         protein_g: "18.0",
       },
     ],
-    suggestions: [{ food: FOODS[2], servings: 2, protein_g: "52.0" }],
+    suggestions: [{ food: FOODS[2], servings: 2, protein_g: "52.0", in_fridge: false }],
     ...overrides,
   };
 }

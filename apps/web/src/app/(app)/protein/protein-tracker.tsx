@@ -11,11 +11,13 @@ import {
   useDeleteFoodLog,
   useFavorites,
   useFoods,
+  useFridge,
   useLogFood,
   useProfile,
   useProteinDay,
   useRecentFoods,
   useToggleFavorite,
+  useToggleFridge,
 } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
@@ -30,6 +32,7 @@ function Tracker({ date }: { date: string }) {
   const day = useProteinDay(date);
   const remove = useDeleteFoodLog(date);
   const favorites = useFavorites();
+  const fridge = useFridge();
   const toggleFavorite = useToggleFavorite();
   // Shared by quick add and the form, so switching between them keeps the meal.
   // Only runs in the browser (this component renders after useToday).
@@ -47,7 +50,9 @@ function Tracker({ date }: { date: string }) {
 
       <QuickAdd date={date} meal={meal} favorites={favorites.data ?? []} />
 
-      <LogFoodForm date={date} meal={meal} onMealChange={setMeal} />
+      <FridgeCard date={date} meal={meal} fridge={fridge.data ?? []} />
+
+      <LogFoodForm date={date} meal={meal} onMealChange={setMeal} fridge={fridge.data ?? []} />
 
       {day.data.suggestions.length > 0 && (
         <Card>
@@ -60,6 +65,11 @@ function Tracker({ date }: { date: string }) {
                   <span className="text-muted-foreground">
                     {s.servings} × {s.food.serving_label}
                   </span>
+                  {s.in_fridge && (
+                    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                      <span aria-hidden>🧊</span>In fridge
+                    </span>
+                  )}
                 </span>
                 <span className="font-medium">{formatGrams(s.protein_g)}</span>
               </li>
@@ -123,10 +133,12 @@ function LogFoodForm({
   date,
   meal,
   onMealChange,
+  fridge,
 }: {
   date: string;
   meal: Schemas["Meal"];
   onMealChange: (meal: Schemas["Meal"]) => void;
+  fridge: Schemas["FoodOut"][];
 }) {
   const profile = useProfile();
   const foods = useFoods(profile.data?.diet_type);
@@ -134,8 +146,17 @@ function LogFoodForm({
   const [foodId, setFoodId] = useState("");
   const [servings, setServings] = useState("1");
 
-  const list = foods.data ?? [];
+  // Fridge foods first (only those this diet allows), so the default pick is one at home.
+  const fridgeIds = new Set(fridge.map((f) => f.id));
+  const atHome = (foods.data ?? []).filter((f) => fridgeIds.has(f.id));
+  const others = (foods.data ?? []).filter((f) => !fridgeIds.has(f.id));
+  const list = [...atHome, ...others];
   const selected = list.find((f) => String(f.id) === foodId) ?? list[0];
+  const option = (f: Schemas["FoodOut"]) => (
+    <option key={f.id} value={f.id}>
+      {f.name} ({f.serving_label})
+    </option>
+  );
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -161,11 +182,14 @@ function LogFoodForm({
           onChange={(e) => setFoodId(e.target.value)}
           disabled={!list.length}
         >
-          {list.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name} ({f.serving_label})
-            </option>
-          ))}
+          {atHome.length > 0 ? (
+            <>
+              <optgroup label="In my fridge">{atHome.map(option)}</optgroup>
+              <optgroup label="All foods">{others.map(option)}</optgroup>
+            </>
+          ) : (
+            list.map(option)
+          )}
         </SelectField>
         <Field
           label="Servings"
@@ -255,6 +279,109 @@ function QuickAdd({
         )}
         <div className="mt-2">
           <ErrorMessage error={log.error} />
+        </div>
+      </section>
+    </Card>
+  );
+}
+
+/** Foods at home. Tap one to log a serving; ✕ when it's finished. Suggestions use these first. */
+function FridgeCard({
+  date,
+  meal,
+  fridge,
+}: {
+  date: string;
+  meal: Schemas["Meal"];
+  fridge: Schemas["FoodOut"][];
+}) {
+  const profile = useProfile();
+  const foods = useFoods(profile.data?.diet_type);
+  const log = useLogFood();
+  const toggle = useToggleFridge();
+  const [pick, setPick] = useState("");
+
+  const fridgeIds = new Set(fridge.map((f) => f.id));
+  const addable = (foods.data ?? []).filter((f) => !fridgeIds.has(f.id));
+  const selected = addable.find((f) => String(f.id) === pick) ?? addable[0];
+  const mealName = MEALS[meal].toLowerCase();
+
+  function onAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    toggle.mutate({ foodId: selected.id, inFridge: true }, { onSuccess: () => setPick("") });
+  }
+
+  return (
+    <Card>
+      <section aria-labelledby="fridge-title">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 id="fridge-title" className="font-semibold">
+            <span aria-hidden>🧊 </span>In my fridge
+          </h2>
+          <span className="text-sm text-muted-foreground">suggested first</span>
+        </div>
+        {fridge.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Add what you have at home. Suggestions will use it first, so nothing goes to waste.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {fridge.map((food) => (
+              <li
+                key={food.id}
+                className="flex items-center rounded-full border border-border bg-muted text-sm font-medium"
+              >
+                <button
+                  type="button"
+                  aria-label={`Log ${food.name}, ${food.serving_g} g, ${mealName}`}
+                  disabled={log.isPending}
+                  onClick={() =>
+                    log.mutate({ food_id: food.id, quantity_g: food.serving_g, meal, logged_on: date })
+                  }
+                  className="flex min-h-11 items-center gap-1.5 rounded-l-full pl-3 pr-1 hover:text-primary disabled:opacity-50"
+                >
+                  {food.name}
+                  <span className="text-muted-foreground">· {food.serving_label}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${food.name} from fridge`}
+                  disabled={toggle.isPending}
+                  onClick={() => toggle.mutate({ foodId: food.id, inFridge: false })}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-r-full text-muted-foreground hover:text-danger disabled:opacity-50"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {addable.length > 0 && (
+          <form onSubmit={onAdd} className="mt-3 grid grid-cols-[1fr_auto] items-end gap-2">
+            <SelectField
+              label="Add to fridge"
+              value={selected ? String(selected.id) : ""}
+              onChange={(e) => setPick(e.target.value)}
+            >
+              {addable.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </SelectField>
+            <Button
+              type="submit"
+              variant="ghost"
+              className="border border-border"
+              disabled={!selected || toggle.isPending}
+            >
+              Add
+            </Button>
+          </form>
+        )}
+        <div className="mt-2">
+          <ErrorMessage error={log.error ?? toggle.error} />
         </div>
       </section>
     </Card>

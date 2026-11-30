@@ -111,6 +111,7 @@ class SuggestionOut(BaseModel):
     food: FoodOut
     servings: int
     protein_g: Decimal
+    in_fridge: bool = False
 
 
 class ProteinDay(BaseModel):

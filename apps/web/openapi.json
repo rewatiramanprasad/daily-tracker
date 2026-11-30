@@ -899,6 +899,11 @@
           "food": {
             "$ref": "#/components/schemas/FoodOut"
           },
+          "in_fridge": {
+            "default": false,
+            "title": "In Fridge",
+            "type": "boolean"
+          },
           "protein_g": {
             "title": "Protein G",
             "type": "string"
@@ -1949,6 +1954,122 @@
         "summary": "Recent Foods",
         "tags": [
           "quick log"
+        ]
+      }
+    },
+    "/v1/fridge": {
+      "get": {
+        "operationId": "list_fridge_v1_fridge_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FoodOut"
+                  },
+                  "title": "Response List Fridge V1 Fridge Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Fridge",
+        "tags": [
+          "fridge"
+        ]
+      }
+    },
+    "/v1/fridge/{food_id}": {
+      "delete": {
+        "operationId": "remove_from_fridge_v1_fridge__food_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "food_id",
+            "required": true,
+            "schema": {
+              "title": "Food Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove From Fridge",
+        "tags": [
+          "fridge"
+        ]
+      },
+      "put": {
+        "description": "Idempotent: adding a food that's already there changes nothing.",
+        "operationId": "add_to_fridge_v1_fridge__food_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "food_id",
+            "required": true,
+            "schema": {
+              "title": "Food Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add To Fridge",
+        "tags": [
+          "fridge"
         ]
       }
     },

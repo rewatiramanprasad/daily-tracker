@@ -8,7 +8,7 @@ from sqlmodel import col, select
 
 from app.auth import CurrentUser
 from app.db import SessionDep
-from app.models import DietType, Food, FoodLog
+from app.models import DietType, Food, FoodLog, FridgeItem
 from app.routers.profile import get_or_create_profile
 from app.schemas import FoodLogCreate, FoodLogOut, FoodOut, ProteinDay, SuggestionOut
 from app.services.protein import ALLOWED_DIETS, daily_target_g, protein_in, suggest_combo
@@ -101,13 +101,20 @@ async def protein_day(
     target = daily_target_g(Decimal(profile.weight_kg), profile.protein_goal)
     remaining = max(Decimal(target) - consumed, Decimal(0))
     catalogue = (await session.exec(select(Food))).all()
+    in_fridge = set(
+        (await session.exec(select(FridgeItem.food_id).where(FridgeItem.user_id == user.id))).all()
+    )
+    combo = suggest_combo(
+        list(catalogue), DietType(profile.diet_type), remaining, prefer=lambda f: f.id in in_fridge
+    )
     suggestions = [
         SuggestionOut(
             food=FoodOut.model_validate(s.food, from_attributes=True),
             servings=s.servings,
             protein_g=s.protein_g.quantize(ONE_DP),
+            in_fridge=s.food.id in in_fridge,
         )
-        for s in suggest_combo(list(catalogue), DietType(profile.diet_type), remaining)
+        for s in combo
     ]
     return ProteinDay(
         date=day,

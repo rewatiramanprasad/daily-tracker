@@ -121,6 +121,18 @@ class FavoriteFood(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 
+class FridgeItem(SQLModel, table=True):
+    """A food the user has at home, so the app suggests using it first."""
+
+    __tablename__ = "fridge_items"
+    __table_args__ = (UniqueConstraint("user_id", "food_id"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    food_id: int = Field(foreign_key="foods.id", ondelete="CASCADE")
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
 class Budget(SQLModel, table=True):
     """Monthly spending limit for a top-level category. Repeats every month."""
 

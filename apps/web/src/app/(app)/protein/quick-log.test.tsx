@@ -21,6 +21,7 @@ function mockApi({
     http.get(`${API}/v1/protein/day`, () => HttpResponse.json(proteinDay())),
     http.get(`${API}/v1/foods/recent`, () => HttpResponse.json(recent)),
     http.get(`${API}/v1/favorites`, () => HttpResponse.json(favorites)),
+    http.get(`${API}/v1/fridge`, () => HttpResponse.json([])),
     http.post(`${API}/v1/food-logs`, async ({ request }) => {
       calls.logged.push(await request.json());
       return HttpResponse.json({}, { status: 201 });
