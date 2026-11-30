@@ -1,0 +1,27 @@
+# Render Blueprint for the API. In Render: New → Blueprint → pick this repo.
+# Deploys are triggered by .github/workflows/cd.yml after CI passes, not by Render itself.
+services:
+  - type: web
+    name: daily-tracker-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: apps/api
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    startCommand: .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENV
+        value: production
+      # Set these in the Render dashboard (never commit them):
+      - key: DATABASE_URL # Supabase session pooler, postgresql+asyncpg://…:5432/postgres
+        sync: false
+      - key: SUPABASE_URL # https://<project-ref>.supabase.co
+        sync: false
+      - key: SUPABASE_JWT_SECRET # only for the legacy HS256 secret; else leave empty
+        sync: false
+      - key: CORS_ORIGINS # e.g. ["https://your-app.vercel.app"]
+        sync: false
