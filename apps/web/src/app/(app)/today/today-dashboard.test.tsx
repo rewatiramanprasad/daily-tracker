@@ -10,7 +10,11 @@ const TODAY = "2026-11-30";
 
 function mockApi(
   name: string | null = "Raman",
-  { spent = [expense({ amount: "150.00" }), expense({ id: "e-2", amount: "40.00" })], weight = "70.0" as string | null } = {},
+  {
+    spent = [expense({ amount: "150.00" }), expense({ id: "e-2", amount: "40.00" })],
+    weight = "70.0" as string | null,
+    budgets = [] as unknown[],
+  } = {},
 ) {
   const seen: Record<string, string> = {};
   server.use(
@@ -22,6 +26,11 @@ function mockApi(
       const q = new URL(request.url).searchParams;
       seen.expenses = `${q.get("from")}..${q.get("to")}`;
       return HttpResponse.json(spent);
+    }),
+    http.get(`${API}/v1/budgets/status`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      seen.budgets = `${q.get("year")}-${q.get("month")}`;
+      return HttpResponse.json(budgets);
     }),
     http.get(`${API}/v1/expenses/summary/monthly`, ({ request }) => {
       const q = new URL(request.url).searchParams;
@@ -81,5 +90,34 @@ describe("TodayDashboard", () => {
     renderWithProviders(<TodayDashboard today={TODAY} />);
     const next = await screen.findByRole("link", { name: /^set your weight/i });
     expect(next).toHaveAttribute("href", "/settings");
+  });
+
+  it("shows this month's budgets with their status", async () => {
+    const seen = mockApi("Raman", {
+      budgets: [
+        {
+          category_id: "c-food",
+          name: "Food",
+          limit: "1000.00",
+          spent: "850.00",
+          remaining: "150.00",
+          percent: 85,
+          status: "near",
+        },
+      ],
+    });
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const list = await screen.findByRole("list", { name: /budgets/i });
+    expect(list).toHaveTextContent("Near limit");
+    expect(seen.budgets).toBe("2026-11");
+  });
+
+  it("invites setting budgets when there are none", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    expect(await screen.findByRole("link", { name: /set monthly budgets/i })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
   });
 });

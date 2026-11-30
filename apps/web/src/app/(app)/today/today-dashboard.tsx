@@ -1,11 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { BudgetList } from "@/components/budget-list";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Card, ErrorMessage } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
 import { nextAction } from "@/lib/next-action";
-import { useExpenses, useMonthlySummary, useProfile, useProteinDay } from "@/lib/queries";
+import {
+  useBudgetStatus,
+  useExpenses,
+  useMonthlySummary,
+  useProfile,
+  useProteinDay,
+} from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
 const linkClass = "text-sm font-medium text-primary hover:underline";
@@ -23,6 +30,7 @@ function Dashboard({ today }: { today: string }) {
   const protein = useProteinDay(today);
   const spentToday = useExpenses(today, today);
   const thisMonth = useMonthlySummary(year, month);
+  const budgets = useBudgetStatus(year, month);
 
   const name = profile.data?.display_name;
   const todayTotal = (spentToday.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
@@ -99,6 +107,23 @@ function Dashboard({ today }: { today: string }) {
           </div>
         </dl>
         <ErrorMessage error={spentToday.error ?? thisMonth.error} />
+      </Card>
+      <Card>
+        <h2 className="mb-3 font-semibold">Budgets this month</h2>
+        {budgets.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : budgets.isError ? (
+          <ErrorMessage error={budgets.error} />
+        ) : budgets.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No budgets yet.{" "}
+            <Link href="/settings" className={linkClass}>
+              Set monthly budgets
+            </Link>
+          </p>
+        ) : (
+          <BudgetList budgets={budgets.data} />
+        )}
       </Card>
     </div>
   );
