@@ -17,7 +17,7 @@ workspace and no shared package. Deploy each one by pointing its platform at its
 
 | App | Platform | Root directory | Build | Start |
 |---|---|---|---|---|
-| API | Render (`render.yaml`) | `apps/api` | `pip install uv && uv sync --frozen --no-dev` | `.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| API | Vercel Python function (`apps/api/vercel.json`, region `syd1`) | `apps/api` | built by Vercel from `pyproject.toml` | n/a (serverless) |
 | Web | Vercel (`vercel.json`) | `apps/web` | `vercel build` in CI/CD | n/a |
 | Mobile | Expo EAS | `apps/mobile` | `eas build` | n/a |
 
@@ -97,4 +97,4 @@ After changing the API, refresh the typed client:
 ## CI/CD
 
 Every push runs CI; merging to `main` runs CI, then migrates Supabase and deploys the API
-(Render) and the website (Vercel). Setup steps and secrets: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+and the website (both on Vercel). Setup steps and secrets: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
