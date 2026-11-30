@@ -10,6 +10,8 @@ export function profile(overrides: Partial<Schemas["ProfileOut"]> = {}): Schemas
     diet_type: "veg",
     zodiac_sign: null,
     currency: "INR",
+    upi_id: null,
+    upi_mobile: null,
     ...overrides,
   };
 }

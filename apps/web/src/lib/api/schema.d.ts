@@ -777,6 +777,10 @@ export interface components {
              */
             id: string;
             protein_goal: components["schemas"]["ProteinGoal"];
+            /** Upi Id */
+            upi_id: string | null;
+            /** Upi Mobile */
+            upi_mobile: string | null;
             /** Weight Kg */
             weight_kg: string | null;
             /** Zodiac Sign */
@@ -790,6 +794,10 @@ export interface components {
             /** Display Name */
             display_name?: string | null;
             protein_goal?: components["schemas"]["ProteinGoal"] | null;
+            /** Upi Id */
+            upi_id?: string | null;
+            /** Upi Mobile */
+            upi_mobile?: string | null;
             /** Weight Kg */
             weight_kg?: number | string | null;
             /** Zodiac Sign */
