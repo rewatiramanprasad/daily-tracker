@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -16,6 +17,12 @@ class ProfileOut(BaseModel):
     diet_type: DietType
     zodiac_sign: str | None
     currency: str
+    upi_id: str | None
+    upi_mobile: str | None
+
+
+UPI_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{1,99}@[a-z]{2,64}$")
+MOBILE = re.compile(r"^[6-9]\d{9}$")
 
 
 class ProfileUpdate(BaseModel):
@@ -25,6 +32,32 @@ class ProfileUpdate(BaseModel):
     diet_type: DietType | None = None
     zodiac_sign: str | None = Field(default=None, max_length=20)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
+    upi_id: str | None = None  # "name@bank"; empty string clears it
+    upi_mobile: str | None = None  # Indian mobile, any common format; empty clears it
+
+    @field_validator("upi_id")
+    @classmethod
+    def _upi_id(cls, v: str | None) -> str | None:
+        v = (v or "").strip().lower()
+        if not v:
+            return None
+        if not UPI_ID.match(v):
+            raise ValueError("Enter a UPI ID like name@okaxis")
+        return v
+
+    @field_validator("upi_mobile")
+    @classmethod
+    def _mobile(cls, v: str | None) -> str | None:
+        if not (v or "").strip():
+            return None
+        digits = re.sub(r"\D", "", v)
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]  # +91 country code
+        elif len(digits) == 11 and digits.startswith("0"):
+            digits = digits[1:]  # trunk prefix
+        if not MOBILE.match(digits):
+            raise ValueError("Enter a 10-digit Indian mobile number")
+        return digits
 
 
 class CategoryOut(BaseModel):
