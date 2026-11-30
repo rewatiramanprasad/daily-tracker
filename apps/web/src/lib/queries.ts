@@ -14,6 +14,8 @@ export const keys = {
   calendar: (year: number, month: number) => ["calendar", year, month] as const,
   recentFoods: ["recent-foods"] as const,
   favorites: ["favorites"] as const,
+  budgets: ["budgets"] as const,
+  budgetStatus: (year: number, month: number) => ["budget-status", year, month] as const,
 };
 
 /** Queries only run once we know who is signed in, so no request goes out without a token. */
@@ -131,6 +133,7 @@ function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["expenses"] });
   qc.invalidateQueries({ queryKey: ["summary"] });
   qc.invalidateQueries({ queryKey: ["calendar"] });
+  qc.invalidateQueries({ queryKey: ["budget-status"] });
 }
 
 export function useAddExpense() {
@@ -224,5 +227,43 @@ export function useToggleFavorite() {
         : unwrap(await api.DELETE("/v1/favorites/{food_id}", path));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.favorites }),
+  });
+}
+
+export function useBudgets() {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.budgets,
+    queryFn: async () => unwrap(await api.GET("/v1/budgets")),
+    enabled: signedIn,
+  });
+}
+
+export function useBudgetStatus(year: number, month: number) {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.budgetStatus(year, month),
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/budgets/status", { params: { query: { year, month } } })),
+    enabled: signedIn,
+  });
+}
+
+export function useSetBudget() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { categoryId: string; amount: string | null }) => {
+      const path = { params: { path: { category_id: v.categoryId } } };
+      return v.amount === null
+        ? unwrap(await api.DELETE("/v1/budgets/{category_id}", path))
+        : unwrap(await api.PUT("/v1/budgets/{category_id}", { ...path, body: { amount: v.amount } }));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.budgets });
+      qc.invalidateQueries({ queryKey: ["budget-status"] });
+    },
   });
 }
