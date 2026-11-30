@@ -274,3 +274,45 @@ class BudgetStatus(BaseModel):
     remaining: Decimal  # negative when over budget
     percent: int  # 0-100, capped
     status: str  # "ok" | "near" (80%+) | "over"
+
+
+class HabitIn(BaseModel):
+    name: str = Field(max_length=40)
+    emoji: str | None = Field(default=None, max_length=16)
+    target: int = Field(default=1, ge=1, le=50)
+    unit: str | None = Field(default=None, max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = clean_name(v)
+        if not v:
+            raise ValueError("Name is required")
+        return v
+
+
+class HabitUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    emoji: str | None = Field(default=None, max_length=16)
+    target: int | None = Field(default=None, ge=1, le=50)
+    unit: str | None = Field(default=None, max_length=20)
+
+
+class HabitOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    emoji: str | None
+    target: int
+    unit: str | None
+
+
+class HabitDay(HabitOut):
+    date: date
+    count: int
+    done: bool
+    streak: int  # consecutive done days up to this date
+    best_streak: int
+
+
+class HabitCountIn(BaseModel):
+    count: int = Field(ge=0, le=999)

@@ -161,6 +161,33 @@ class ExpenseSplit(SQLModel, table=True):
     paid_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))  # None = owed
 
 
+class Habit(SQLModel, table=True):
+    """Something the user wants to do every day, e.g. 8 glasses of water or a gym session."""
+
+    __tablename__ = "habits"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    name: str = Field(max_length=40)
+    emoji: str | None = Field(default=None, max_length=16)
+    target: int = 1  # per day; the day counts for the streak once count >= target
+    unit: str | None = Field(default=None, max_length=20)  # "glasses", "pages"…
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class HabitLog(SQLModel, table=True):
+    """How much of a habit was done on one day. No row = nothing done."""
+
+    __tablename__ = "habit_logs"
+    __table_args__ = (UniqueConstraint("habit_id", "day"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    habit_id: uuid.UUID = Field(foreign_key="habits.id", index=True, ondelete="CASCADE")
+    day: date
+    count: int
+
+
 class Budget(SQLModel, table=True):
     """Monthly spending limit for a top-level category. Repeats every month."""
 
