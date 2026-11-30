@@ -32,5 +32,6 @@ app.include_router(budgets.router)
 @app.get("/health", tags=["health"])
 async def health(session: SessionDep):
     await session.exec(text("SELECT 1"))
-    # Render sets RENDER_GIT_COMMIT. The deploy pipeline waits for it to match the pushed commit.
-    return {"status": "ok", "database": "ok", "version": os.getenv("RENDER_GIT_COMMIT", "dev")}
+    # The host's commit SHA. The deploy pipeline waits for it to match the pushed commit.
+    version = os.getenv("APP_VERSION") or os.getenv("VERCEL_GIT_COMMIT_SHA") or "dev"
+    return {"status": "ok", "database": "ok", "version": version}
