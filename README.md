@@ -50,6 +50,10 @@ uv run ruff check . && uv run ruff format .
 | `POST/DELETE /v1/food-logs` | Log what you ate |
 | `GET /v1/protein/day` | Target, consumed, remaining and suggested food combo |
 | `GET /v1/calendar` | Protein and spending for every day of a month (`null` = not logged) |
+| `GET /v1/foods/recent` | Foods logged lately, each once, with the last amount |
+| `GET/PUT/DELETE /v1/favorites` | Pinned foods with a usual amount (one-tap logging) |
+| `GET/PUT/DELETE /v1/budgets` | Monthly limit per top-level category |
+| `GET /v1/budgets/status` | Spent vs limit for a month: ok / near (80%+) / over |
 
 Money and protein values are returned as decimal **strings** (`"120.50"`) to avoid float rounding.
 
@@ -68,12 +72,12 @@ pnpm lint && pnpm typecheck && pnpm build
 |---|---|
 | `/` | Landing page |
 | `/login` | Log in / sign up (Supabase email + password) |
-| `/today` | Next action, protein maths (target − eaten = left), spent today and this month |
+| `/today` | Next action, protein maths (target − eaten = left), spending, budgets |
 | `/calendar` | Month heatmap of protein and spending; day view; swipe between dates |
-| `/protein` | Log food in servings, see suggestions |
+| `/protein` | One-tap quick add (favourites ★ + recent), full form, suggestions |
 | `/expenses` | Add and delete expenses, browse by month |
 | `/reports` | Monthly and yearly breakdown by category |
-| `/settings` | Weight, protein goal, diet |
+| `/settings` | Weight, protein goal, diet, monthly budgets, theme |
 
 After changing the API, refresh the typed client:
 
