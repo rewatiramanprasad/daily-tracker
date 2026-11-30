@@ -17,8 +17,8 @@ function mockApi(expenses = [
     http.get(`${API}/v1/categories`, () => HttpResponse.json(CATEGORIES)),
     http.get(`${API}/v1/friends`, () =>
       HttpResponse.json([
-        { id: "f-1", name: "Amit" },
-        { id: "f-2", name: "Rahul Sharma" },
+        { id: "f-1", name: "Amit", owes: "0.00" },
+        { id: "f-2", name: "Rahul Sharma", owes: "0.00" },
       ]),
     ),
     http.get(`${API}/v1/expenses`, ({ request }) => {
@@ -114,12 +114,16 @@ describe("ExpenseTracker", () => {
     mockApi([
       expense({
         amount: "300.00",
-        splits: [{ friend_id: "f-2", friend_name: "Rahul Sharma", amount: "150.00" }],
+        splits: [
+          { friend_id: "f-2", friend_name: "Rahul Sharma", amount: "150.00", paid: false },
+          { friend_id: "f-1", friend_name: "Amit", amount: "50.00", paid: true },
+        ],
       }),
     ]);
     renderWithProviders(<ExpenseTracker today={TODAY} />);
     const list = await screen.findByRole("list", { name: /expenses/i });
     expect(within(list).getByText(/rahul sharma owes ₹150.00/i)).toBeInTheDocument();
+    expect(within(list).getByText(/amit paid ₹50.00 ✓/i)).toBeInTheDocument();
   });
 });
 

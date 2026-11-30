@@ -83,7 +83,11 @@ function Tracker({ today }: { today: string }) {
                     <p className="text-muted-foreground">
                       <span aria-hidden>👥 </span>
                       {e.splits
-                        .map((s) => `${s.friend_name} owes ${formatMoney(s.amount)}`)
+                        .map((s) =>
+                          s.paid
+                            ? `${s.friend_name} paid ${formatMoney(s.amount)} ✓`
+                            : `${s.friend_name} owes ${formatMoney(s.amount)}`,
+                        )
                         .join(" · ")}
                     </p>
                   )}
