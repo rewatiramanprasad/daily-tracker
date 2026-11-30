@@ -3,7 +3,7 @@ name: CI/CD
 # Every push to main (including merged pull requests):
 #   1. CI (same checks as every branch)
 #   2. Database migrations on Supabase
-#   3. Deploy the API to Render and wait until the new commit is live
+#   3. Deploy the API to Vercel and wait until the new commit is live
 #   4. Deploy the website to Vercel
 # Nothing deploys unless every earlier step passed.
 on:
@@ -47,35 +47,44 @@ jobs:
           uv run --no-dev alembic current
 
   deploy-api:
-    name: Deploy API (Render)
+    name: Deploy API (Vercel)
     needs: migrate
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
-      - name: Trigger the deploy of this exact commit
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      - uses: actions/checkout@v7
+      - name: Check secrets
         run: |
-          test -n "$HOOK" || { echo "::error::Secret RENDER_DEPLOY_HOOK_URL is not set"; exit 1; }
-          curl -fsS -X POST "${HOOK}&ref=${GITHUB_SHA}" > /dev/null
-          echo "Deploy of ${GITHUB_SHA::7} requested"
+          for v in VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_TOKEN; do
+            test -n "${!v}" || { echo "::error::Secret for $v is not set (API project: VERCEL_API_PROJECT_ID)"; exit 1; }
+          done
+      # Runs from the repo root; the Vercel project's Root Directory is apps/api.
+      # Vercel builds the Python function itself. APP_VERSION lets us check the right code is live.
+      - run: |
+          npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN" \
+            --env APP_VERSION="$GITHUB_SHA"
       - name: Wait until /health reports the new commit
         env:
           API_URL: ${{ vars.API_URL }}
         run: |
           test -n "$API_URL" || { echo "::error::Variable API_URL is not set"; exit 1; }
-          for i in $(seq 1 90); do
+          for i in $(seq 1 30); do
             body=$(curl -fsS --max-time 30 "$API_URL/health" || true)
             version=$(echo "$body" | jq -r '.version // empty' 2>/dev/null || true)
             if [ "$version" = "$GITHUB_SHA" ]; then
               echo "API is live on ${GITHUB_SHA::7}: $body"
+              echo "### 🚀 API ${GITHUB_SHA::7} live at $API_URL" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "[$i/90] live version: ${version:-unreachable}, waiting…"
+            echo "[$i/30] live version: ${version:-unreachable}, waiting…"
             sleep 10
           done
-          echo "::error::The API did not report ${GITHUB_SHA::7} within 15 minutes. Check the Render logs."
+          echo "::error::The API did not report ${GITHUB_SHA::7} within 5 minutes. Check the Vercel logs."
           exit 1
 
   deploy-web:
