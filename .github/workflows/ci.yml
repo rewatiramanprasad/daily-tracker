@@ -1,0 +1,112 @@
+name: CI
+
+# Runs on every push and pull request. Pushes to main run it through cd.yml
+# instead (CI first, then deploy), so it isn't skipped there, just not run twice.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push to a branch cancels its older CI run. Never on main, where CI gates a deploy.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  api:
+    name: API · lint, tests, migrations
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
+      - name: Migrations match the models (SQLite)
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./ci.db
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+
+      - name: Migrations run on Postgres, up and down
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/postgres
+          PGPASSWORD: postgres
+        run: |
+          # Supabase provides auth.users; give plain Postgres a stand-in so the FK can be created.
+          psql -h localhost -U postgres -c "CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY);"
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+
+  web:
+    name: Web · lint, types, tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  contract:
+    name: API types are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Regenerate the OpenAPI schema and TypeScript types
+        run: |
+          (cd apps/api && uv sync --locked && uv run python scripts/export_openapi.py > ../web/openapi.json)
+          (cd apps/web && pnpm install --frozen-lockfile && pnpm gen:api)
+      - name: Fail if they differ from what is committed
+        run: |
+          if ! git diff --exit-code -- apps/web/openapi.json apps/web/src/lib/api/schema.d.ts; then
+            echo "::error::API changed but the web types were not regenerated. Run the two commands in README → Web."
+            exit 1
+          fi
