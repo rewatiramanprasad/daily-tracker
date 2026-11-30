@@ -113,6 +113,18 @@ jobs:
           done
       # Runs from the repo root; the Vercel project's Root Directory is apps/web.
       - run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+      # NEXT_PUBLIC_* values are baked into the site at build time. Vercel never hands out
+      # variables saved as "Secret", so they'd arrive empty and the site would break in the browser.
+      - name: Check the public build settings came through
+        run: |
+          envfile=$(ls .vercel/.env.production.local apps/web/.vercel/.env.production.local 2>/dev/null | head -1)
+          test -n "$envfile" || { echo "::error::vercel pull wrote no env file"; exit 1; }
+          for v in NEXT_PUBLIC_API_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY; do
+            grep -qE "^$v=\"?[^\"[:space:]]+" "$envfile" || {
+              echo "::error::$v is missing or empty. In Vercel, delete it and add it again with type Config (not Secret)."
+              exit 1
+            }
+          done
       - run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
       - id: deploy
         run: |
