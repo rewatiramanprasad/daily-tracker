@@ -21,9 +21,10 @@ export function shortDate(iso: string): string {
   return `${d} ${monthName(m)}`;
 }
 
-/** Plain text a friend can read in WhatsApp: when, what, their part, and the total. */
+/** Plain text a friend can read in WhatsApp: when, what, their part, and the total.
+ *  Only shares not yet paid back. */
 export function statementMessage(s: Schemas["FriendStatement"], period: string): string {
-  const lines = s.items.map(
+  const lines = s.items.filter((i) => !i.paid).map(
     (i) =>
       `• ${shortDate(i.spent_on)} · ${i.category}${i.note ? ` (${i.note})` : ""}: ` +
       `${formatMoney(i.share)} of ${formatMoney(i.total)}`,

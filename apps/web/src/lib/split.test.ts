@@ -28,23 +28,28 @@ const statement: Schemas["FriendStatement"] = {
   friend: { id: "f-1", name: "Rahul" },
   items: [
     {
+      split_id: "s-1",
       expense_id: "e-1",
       spent_on: "2026-11-05",
       category: "Food › Lunch",
       note: "Thali",
       total: "300.00",
       share: "150.00",
+      paid: false,
     },
     {
+      split_id: "s-2",
       expense_id: "e-2",
       spent_on: "2026-11-20",
       category: "Travel › Metro",
       note: null,
       total: "80.00",
       share: "40.00",
+      paid: false,
     },
   ],
   total_share: "190.00",
+  total_paid: "0.00",
 };
 
 describe("statementMessage", () => {
@@ -68,5 +73,20 @@ describe("whatsappUrl", () => {
     expect(whatsappUrl("Hi Rahul\nTotal: ₹1")).toBe(
       "https://wa.me/?text=Hi%20Rahul%0ATotal%3A%20%E2%82%B91",
     );
+  });
+});
+
+describe("statementMessage with paid shares", () => {
+  it("leaves out shares already paid back", () => {
+    const partly = {
+      ...statement,
+      items: statement.items.map((i, n) => ({ ...i, paid: n === 0 })),
+      total_share: "40.00",
+      total_paid: "150.00",
+    };
+    const text = statementMessage(partly, "November 2026");
+    expect(text).not.toContain("Food › Lunch");
+    expect(text).toContain("• 20 Nov · Travel › Metro: ₹40.00 of ₹80.00");
+    expect(text).toContain("Total: ₹40.00");
   });
 });
