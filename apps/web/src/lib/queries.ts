@@ -12,6 +12,8 @@ export const keys = {
   categories: ["categories"] as const,
   expenses: (from: string, to: string) => ["expenses", from, to] as const,
   calendar: (year: number, month: number) => ["calendar", year, month] as const,
+  recentFoods: ["recent-foods"] as const,
+  favorites: ["favorites"] as const,
 };
 
 /** Queries only run once we know who is signed in, so no request goes out without a token. */
@@ -75,6 +77,7 @@ export function useLogFood() {
     onSuccess: (_data, body) => {
       qc.invalidateQueries({ queryKey: keys.proteinDay(body.logged_on) });
       qc.invalidateQueries({ queryKey: ["calendar"] });
+      qc.invalidateQueries({ queryKey: keys.recentFoods });
     },
   });
 }
@@ -187,5 +190,39 @@ export function useCalendar(year: number, month: number) {
       unwrap(await api.GET("/v1/calendar", { params: { query: { year, month } } })),
     enabled: signedIn,
     placeholderData: (previous) => previous, // keep the old grid while the next month loads
+  });
+}
+
+export function useRecentFoods() {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.recentFoods,
+    queryFn: async () => unwrap(await api.GET("/v1/foods/recent")),
+    enabled: signedIn,
+  });
+}
+
+export function useFavorites() {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.favorites,
+    queryFn: async () => unwrap(await api.GET("/v1/favorites")),
+    enabled: signedIn,
+  });
+}
+
+export function useToggleFavorite() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { foodId: number; quantityG: number; favorite: boolean }) => {
+      const path = { params: { path: { food_id: v.foodId } } };
+      return v.favorite
+        ? unwrap(await api.PUT("/v1/favorites/{food_id}", { ...path, body: { quantity_g: v.quantityG } }))
+        : unwrap(await api.DELETE("/v1/favorites/{food_id}", path));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.favorites }),
   });
 }

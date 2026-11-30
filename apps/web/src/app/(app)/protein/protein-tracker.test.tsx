@@ -20,6 +20,8 @@ function mockApi(day = proteinDay()) {
       calls.dayDate = new URL(request.url).searchParams.get("date");
       return HttpResponse.json(day);
     }),
+    http.get(`${API}/v1/foods/recent`, () => HttpResponse.json([])),
+    http.get(`${API}/v1/favorites`, () => HttpResponse.json([])),
   );
   return calls;
 }

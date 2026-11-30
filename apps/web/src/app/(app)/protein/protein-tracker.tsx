@@ -6,12 +6,16 @@ import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui"
 import type { Schemas } from "@/lib/api/client";
 import { formatGrams } from "@/lib/format";
 import { MEALS } from "@/lib/labels";
+import { mealForHour } from "@/lib/meal";
 import {
   useDeleteFoodLog,
+  useFavorites,
   useFoods,
   useLogFood,
   useProfile,
   useProteinDay,
+  useRecentFoods,
+  useToggleFavorite,
 } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
@@ -25,6 +29,12 @@ export function ProteinTracker({ date: override }: { date?: string }) {
 function Tracker({ date }: { date: string }) {
   const day = useProteinDay(date);
   const remove = useDeleteFoodLog(date);
+  const favorites = useFavorites();
+  const toggleFavorite = useToggleFavorite();
+  // Shared by quick add and the form, so switching between them keeps the meal.
+  // Only runs in the browser (this component renders after useToday).
+  const [meal, setMeal] = useState<Schemas["Meal"]>(() => mealForHour(new Date().getHours()));
+  const favoriteIds = new Set((favorites.data ?? []).map((f) => f.food.id));
 
   if (day.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (day.isError) return <ErrorMessage error={day.error} />;
@@ -35,7 +45,9 @@ function Tracker({ date }: { date: string }) {
         <ProteinProgress day={day.data} />
       </Card>
 
-      <LogFoodForm date={date} />
+      <QuickAdd date={date} meal={meal} favorites={favorites.data ?? []} />
+
+      <LogFoodForm date={date} meal={meal} onMealChange={setMeal} />
 
       {day.data.suggestions.length > 0 && (
         <Card>
@@ -70,8 +82,24 @@ function Tracker({ date }: { date: string }) {
                     {MEALS[log.meal]} · {log.quantity_g} g
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{formatGrams(log.protein_g)}</span>
+                <div className="flex items-center gap-1">
+                  <span className="mr-1 font-medium">{formatGrams(log.protein_g)}</span>
+                  <Button
+                    variant="ghost"
+                    aria-label={`Favourite ${log.food_name}`}
+                    aria-pressed={favoriteIds.has(log.food_id)}
+                    disabled={toggleFavorite.isPending}
+                    onClick={() =>
+                      toggleFavorite.mutate({
+                        foodId: log.food_id,
+                        quantityG: log.quantity_g,
+                        favorite: !favoriteIds.has(log.food_id),
+                      })
+                    }
+                    className="px-2 text-lg"
+                  >
+                    <span aria-hidden>{favoriteIds.has(log.food_id) ? "★" : "☆"}</span>
+                  </Button>
                   <Button
                     variant="danger"
                     aria-label={`Remove ${log.food_name}`}
@@ -85,19 +113,26 @@ function Tracker({ date }: { date: string }) {
             ))}
           </ul>
         )}
-        <ErrorMessage error={remove.error} />
+        <ErrorMessage error={remove.error ?? toggleFavorite.error} />
       </Card>
     </div>
   );
 }
 
-function LogFoodForm({ date }: { date: string }) {
+function LogFoodForm({
+  date,
+  meal,
+  onMealChange,
+}: {
+  date: string;
+  meal: Schemas["Meal"];
+  onMealChange: (meal: Schemas["Meal"]) => void;
+}) {
   const profile = useProfile();
   const foods = useFoods(profile.data?.diet_type);
   const log = useLogFood();
   const [foodId, setFoodId] = useState("");
   const [servings, setServings] = useState("1");
-  const [meal, setMeal] = useState<Schemas["Meal"]>("breakfast");
 
   const list = foods.data ?? [];
   const selected = list.find((f) => String(f.id) === foodId) ?? list[0];
@@ -145,7 +180,7 @@ function LogFoodForm({ date }: { date: string }) {
         <SelectField
           label="Meal"
           value={meal}
-          onChange={(e) => setMeal(e.target.value as Schemas["Meal"])}
+          onChange={(e) => onMealChange(e.target.value as Schemas["Meal"])}
         >
           {Object.entries(MEALS).map(([value, label]) => (
             <option key={value} value={value}>
@@ -160,6 +195,68 @@ function LogFoodForm({ date }: { date: string }) {
       <div className="mt-3">
         <ErrorMessage error={log.error ?? foods.error} />
       </div>
+    </Card>
+  );
+}
+
+/** One-tap logging: favourites first, then recent foods, each with its usual amount. */
+function QuickAdd({
+  date,
+  meal,
+  favorites,
+}: {
+  date: string;
+  meal: Schemas["Meal"];
+  favorites: Schemas["FavoriteOut"][];
+}) {
+  const recent = useRecentFoods();
+  const log = useLogFood();
+  const favIds = new Set(favorites.map((f) => f.food.id));
+  const items = [
+    ...favorites.map((f) => ({ food: f.food, grams: f.quantity_g, star: true })),
+    ...(recent.data ?? [])
+      .filter((r) => !favIds.has(r.food.id))
+      .map((r) => ({ food: r.food, grams: r.quantity_g, star: false })),
+  ];
+
+  return (
+    <Card>
+      <section aria-labelledby="quick-add-title">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 id="quick-add-title" className="font-semibold">
+            Quick add
+          </h2>
+          <span className="text-sm text-muted-foreground">for {MEALS[meal].toLowerCase()}</span>
+        </div>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Foods you log will appear here for one-tap adding. Tap ☆ on a food to pin it.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {items.map(({ food, grams, star }) => (
+              <li key={food.id}>
+                <button
+                  type="button"
+                  aria-label={`Log ${food.name}, ${grams} g, ${MEALS[meal].toLowerCase()}`}
+                  disabled={log.isPending}
+                  onClick={() =>
+                    log.mutate({ food_id: food.id, quantity_g: grams, meal, logged_on: date })
+                  }
+                  className="flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-muted px-3 text-sm font-medium hover:border-primary disabled:opacity-50"
+                >
+                  {star && <span aria-hidden className="text-warning">★</span>}
+                  {food.name}
+                  <span className="text-muted-foreground">· {grams} g</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-2">
+          <ErrorMessage error={log.error} />
+        </div>
+      </section>
     </Card>
   );
 }
