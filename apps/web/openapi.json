@@ -335,6 +335,15 @@
             "format": "date",
             "title": "Spent On",
             "type": "string"
+          },
+          "splits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SplitIn"
+            },
+            "maxItems": 20,
+            "title": "Splits",
+            "type": "array"
           }
         },
         "required": [
@@ -381,6 +390,14 @@
             "format": "date",
             "title": "Spent On",
             "type": "string"
+          },
+          "splits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SplitOut"
+            },
+            "title": "Splits",
+            "type": "array"
           }
         },
         "required": [
@@ -540,6 +557,50 @@
           "serving_label"
         ],
         "title": "FoodOut",
+        "type": "object"
+      },
+      "FriendOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FriendOut",
+        "type": "object"
+      },
+      "FriendStatement": {
+        "properties": {
+          "friend": {
+            "$ref": "#/components/schemas/FriendOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatementItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_share": {
+            "title": "Total Share",
+            "type": "string"
+          }
+        },
+        "required": [
+          "friend",
+          "items",
+          "total_share"
+        ],
+        "title": "FriendStatement",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -868,6 +929,104 @@
           "times_logged"
         ],
         "title": "RecentFood",
+        "type": "object"
+      },
+      "SplitIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "friend_name": {
+            "maxLength": 50,
+            "title": "Friend Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "friend_name",
+          "amount"
+        ],
+        "title": "SplitIn",
+        "type": "object"
+      },
+      "SplitOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "friend_id": {
+            "format": "uuid",
+            "title": "Friend Id",
+            "type": "string"
+          },
+          "friend_name": {
+            "title": "Friend Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "friend_id",
+          "friend_name",
+          "amount"
+        ],
+        "title": "SplitOut",
+        "type": "object"
+      },
+      "StatementItem": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "expense_id": {
+            "format": "uuid",
+            "title": "Expense Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "share": {
+            "title": "Share",
+            "type": "string"
+          },
+          "spent_on": {
+            "format": "date",
+            "title": "Spent On",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expense_id",
+          "spent_on",
+          "category",
+          "note",
+          "total",
+          "share"
+        ],
+        "title": "StatementItem",
         "type": "object"
       },
       "SubcategoryTotal": {
@@ -1419,6 +1578,7 @@
         ]
       },
       "post": {
+        "description": "Add an expense. `splits` records what friends owe you for it.",
         "operationId": "create_expense_v1_expenses_post",
         "requestBody": {
           "content": {
@@ -2070,6 +2230,106 @@
         "summary": "Add To Fridge",
         "tags": [
           "fridge"
+        ]
+      }
+    },
+    "/v1/friends": {
+      "get": {
+        "description": "Everyone the user has split with, A\u2013Z. The web app offers these names when typing.",
+        "operationId": "list_friends_v1_friends_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FriendOut"
+                  },
+                  "title": "Response List Friends V1 Friends Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Friends",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
+    "/v1/friends/{friend_id}/statement": {
+      "get": {
+        "description": "What this friend owes for expenses between `from` and `to` (inclusive), oldest first.",
+        "operationId": "statement_v1_friends__friend_id__statement_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Statement",
+        "tags": [
+          "friends"
         ]
       }
     },

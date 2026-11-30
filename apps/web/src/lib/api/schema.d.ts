@@ -130,7 +130,10 @@ export interface paths {
          */
         get: operations["list_expenses_v1_expenses_get"];
         put?: never;
-        /** Create Expense */
+        /**
+         * Create Expense
+         * @description Add an expense. `splits` records what friends owe you for it.
+         */
         post: operations["create_expense_v1_expenses_post"];
         delete?: never;
         options?: never;
@@ -339,6 +342,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Friends
+         * @description Everyone the user has split with, A–Z. The web app offers these names when typing.
+         */
+        get: operations["list_friends_v1_friends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Statement
+         * @description What this friend owes for expenses between `from` and `to` (inclusive), oldest first.
+         */
+        get: operations["statement_v1_friends__friend_id__statement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -511,6 +554,11 @@ export interface components {
              * Format: date
              */
             spent_on: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitIn"][];
         };
         /** ExpenseOut */
         ExpenseOut: {
@@ -535,6 +583,11 @@ export interface components {
              * Format: date
              */
             spent_on: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitOut"][];
         };
         /** FavoriteIn */
         FavoriteIn: {
@@ -597,6 +650,24 @@ export interface components {
             serving_g: number;
             /** Serving Label */
             serving_label: string;
+        };
+        /** FriendOut */
+        FriendOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** FriendStatement */
+        FriendStatement: {
+            friend: components["schemas"]["FriendOut"];
+            /** Items */
+            items: components["schemas"]["StatementItem"][];
+            /** Total Share */
+            total_share: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -694,6 +765,46 @@ export interface components {
             quantity_g: number;
             /** Times Logged */
             times_logged: number;
+        };
+        /** SplitIn */
+        SplitIn: {
+            /** Amount */
+            amount: number | string;
+            /** Friend Name */
+            friend_name: string;
+        };
+        /** SplitOut */
+        SplitOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Friend Id
+             * Format: uuid
+             */
+            friend_id: string;
+            /** Friend Name */
+            friend_name: string;
+        };
+        /** StatementItem */
+        StatementItem: {
+            /** Category */
+            category: string;
+            /**
+             * Expense Id
+             * Format: uuid
+             */
+            expense_id: string;
+            /** Note */
+            note: string | null;
+            /** Share */
+            share: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /** Total */
+            total: string;
         };
         /** SubcategoryTotal */
         SubcategoryTotal: {
@@ -1408,6 +1519,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_friends_v1_friends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendOut"][];
+                };
+            };
+        };
+    };
+    statement_v1_friends__friend_id__statement_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
             };
             /** @description Validation Error */
             422: {
