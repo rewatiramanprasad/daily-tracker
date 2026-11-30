@@ -6,7 +6,17 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionDep
-from app.routers import budgets, calendar, categories, expenses, fridge, profile, protein, quick_log
+from app.routers import (
+    budgets,
+    calendar,
+    categories,
+    expenses,
+    fridge,
+    friends,
+    profile,
+    protein,
+    quick_log,
+)
 
 settings = get_settings()
 
@@ -28,6 +38,7 @@ app.include_router(calendar.router)
 app.include_router(quick_log.router)
 app.include_router(budgets.router)
 app.include_router(fridge.router)
+app.include_router(friends.router)
 
 
 @app.get("/health", tags=["health"])

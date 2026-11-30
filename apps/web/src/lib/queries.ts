@@ -15,6 +15,9 @@ export const keys = {
   recentFoods: ["recent-foods"] as const,
   favorites: ["favorites"] as const,
   fridge: ["fridge"] as const,
+  friends: ["friends"] as const,
+  statement: (friendId: string, from: string, to: string) =>
+    ["statement", friendId, from, to] as const,
   budgets: ["budgets"] as const,
   budgetStatus: (year: number, month: number) => ["budget-status", year, month] as const,
 };
@@ -135,6 +138,8 @@ function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["summary"] });
   qc.invalidateQueries({ queryKey: ["calendar"] });
   qc.invalidateQueries({ queryKey: ["budget-status"] });
+  qc.invalidateQueries({ queryKey: keys.friends });
+  qc.invalidateQueries({ queryKey: ["statement"] });
 }
 
 export function useAddExpense() {
@@ -256,6 +261,70 @@ export function useToggleFridge() {
       qc.invalidateQueries({ queryKey: keys.fridge });
       qc.invalidateQueries({ queryKey: ["protein-day"] });
     },
+  });
+}
+
+/** People you've split with, for name suggestions. */
+export function useFriends() {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.friends,
+    queryFn: async () => unwrap(await api.GET("/v1/friends")),
+    enabled: signedIn,
+  });
+}
+
+/** What one friend owes between two dates (inclusive). */
+export function useFriendStatement(friendId: string | undefined, from: string, to: string) {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.statement(friendId ?? "", from, to),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/friends/{friend_id}/statement", {
+          params: { path: { friend_id: friendId! }, query: { from, to } },
+        }),
+      ),
+    enabled: signedIn && !!friendId,
+  });
+}
+
+/** After paying back, the statement, friend totals and expense list all change. */
+function invalidateSplits(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["statement"] });
+  qc.invalidateQueries({ queryKey: keys.friends });
+  qc.invalidateQueries({ queryKey: ["expenses"] });
+}
+
+export function useSetSharePaid() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { splitId: string; paid: boolean }) =>
+      unwrap(
+        await api.PUT("/v1/splits/{split_id}/paid", {
+          params: { path: { split_id: v.splitId } },
+          body: { paid: v.paid },
+        }),
+      ),
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
+/** Mark every unpaid share of a friend in the period as paid. */
+export function useSettleUp() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { friendId: string; from: string; to: string }) =>
+      unwrap(
+        await api.POST("/v1/friends/{friend_id}/settle", {
+          params: { path: { friend_id: v.friendId }, query: { from: v.from, to: v.to } },
+        }),
+      ),
+    onSuccess: () => invalidateSplits(qc),
   });
 }
 

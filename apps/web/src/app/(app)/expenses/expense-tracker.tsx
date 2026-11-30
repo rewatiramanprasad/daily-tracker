@@ -1,16 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, monthLabel, monthRange } from "@/lib/format";
 import { PAYMENT_MODES } from "@/lib/labels";
+import { equalShares } from "@/lib/split";
 import {
   categoryLabels,
   useAddExpense,
   useCategories,
   useDeleteExpense,
   useExpenses,
+  useFriends,
 } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
@@ -77,6 +79,18 @@ function Tracker({ today }: { today: string }) {
                     {e.spent_on} · {PAYMENT_MODES[e.payment_mode]}
                     {e.note ? ` · ${e.note}` : ""}
                   </p>
+                  {e.splits.length > 0 && (
+                    <p className="text-muted-foreground">
+                      <span aria-hidden>👥 </span>
+                      {e.splits
+                        .map((s) =>
+                          s.paid
+                            ? `${s.friend_name} paid ${formatMoney(s.amount)} ✓`
+                            : `${s.friend_name} owes ${formatMoney(s.amount)}`,
+                        )
+                        .join(" · ")}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{formatMoney(e.amount)}</span>
@@ -112,6 +126,7 @@ function AddExpenseForm({
   const [spentOn, setSpentOn] = useState(today);
   const [mode, setMode] = useState<Schemas["PaymentMode"]>("upi");
   const [note, setNote] = useState("");
+  const [split, setSplit] = useState<SplitState>(NO_SPLIT);
 
   const selected = categoryId || categories[0]?.children?.[0]?.id || categories[0]?.id || "";
 
@@ -124,11 +139,13 @@ function AddExpenseForm({
         spent_on: spentOn,
         payment_mode: mode,
         note: note.trim() || null,
+        splits: split.on ? sharesFor(split, amount) : [],
       },
       {
         onSuccess: () => {
           setAmount("");
           setNote("");
+          setSplit(NO_SPLIT);
         },
       },
     );
@@ -192,6 +209,9 @@ function AddExpenseForm({
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
+        <div className="sm:col-span-2">
+          <SplitSection amount={amount} split={split} onChange={setSplit} />
+        </div>
         <ErrorMessage error={add.error} />
         <div className="sm:col-span-2">
           <Button type="submit" disabled={!selected || add.isPending}>
@@ -200,5 +220,147 @@ function AddExpenseForm({
         </div>
       </form>
     </Card>
+  );
+}
+
+type SplitState = {
+  on: boolean;
+  includeMe: boolean;
+  friends: { name: string; custom?: string }[]; // custom = share typed by hand
+};
+
+const NO_SPLIT: SplitState = { on: false, includeMe: true, friends: [] };
+
+/** Each friend's share: what was typed, otherwise an equal part. */
+function sharesFor(split: SplitState, amount: string) {
+  const equal = equalShares(amount, split.friends.length, split.includeMe);
+  return split.friends.map((f, i) => ({ friend_name: f.name, amount: f.custom ?? equal[i] }));
+}
+
+/** "I paid for friends": pick names (old ones are suggested) and how much each owes. */
+function SplitSection({
+  amount,
+  split,
+  onChange,
+}: {
+  amount: string;
+  split: SplitState;
+  onChange: (s: SplitState) => void;
+}) {
+  const friends = useFriends();
+  const listId = useId();
+  const [name, setName] = useState("");
+  const shares = sharesFor(split, amount);
+  const myPart = (Number(amount) || 0) - shares.reduce((sum, s) => sum + Number(s.amount || 0), 0);
+
+  function addFriend() {
+    const typed = name.split(/\s+/).filter(Boolean).join(" ");
+    if (!typed) return;
+    const key = typed.toLowerCase();
+    // Reuse the saved spelling, so "rahul" and "Rahul" stay one person.
+    const known = friends.data?.find((f) => f.name.toLowerCase() === key)?.name;
+    if (!split.friends.some((f) => f.name.toLowerCase() === key)) {
+      onChange({ ...split, friends: [...split.friends, { name: known ?? typed }] });
+    }
+    setName("");
+  }
+
+  function update(i: number, custom: string | undefined) {
+    onChange({ ...split, friends: split.friends.map((f, j) => (j === i ? { ...f, custom } : f)) });
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-3">
+      <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+        <input
+          type="checkbox"
+          className="size-5 accent-primary"
+          checked={split.on}
+          onChange={(e) => onChange({ ...split, on: e.target.checked })}
+        />
+        Split with friends <span className="font-normal text-muted-foreground">(I paid for them)</span>
+      </label>
+
+      {split.on && (
+        <>
+          <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+            <Field
+              label="Friend's name"
+              list={listId}
+              maxLength={50}
+              autoComplete="off"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addFriend();
+                }
+              }}
+            />
+            <datalist id={listId}>
+              {(friends.data ?? []).map((f) => (
+                <option key={f.id} value={f.name} />
+              ))}
+            </datalist>
+            <Button type="button" variant="ghost" className="border border-border" onClick={addFriend}>
+              Add friend
+            </Button>
+          </div>
+
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={split.includeMe}
+              onChange={(e) =>
+                onChange({
+                  ...split,
+                  includeMe: e.target.checked,
+                  friends: split.friends.map((f) => ({ name: f.name })), // re-split equally
+                })
+              }
+            />
+            Include me in the split
+          </label>
+
+          {split.friends.length > 0 && (
+            <ul aria-label="Split with" className="flex flex-col gap-2">
+              {split.friends.map((f, i) => (
+                <li key={f.name} className="grid grid-cols-[1fr_auto] items-end gap-2">
+                  <Field
+                    label={`${f.name}'s share (₹)`}
+                    type="number"
+                    inputMode="decimal"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    value={shares[i].amount}
+                    onChange={(e) => update(i, e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="danger"
+                    aria-label={`Remove ${f.name}`}
+                    onClick={() =>
+                      onChange({ ...split, friends: split.friends.filter((_, j) => j !== i) })
+                    }
+                  >
+                    ✕
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {split.friends.length > 0 && (
+            <p className={myPart < 0 ? "text-sm text-danger" : "text-sm text-muted-foreground"}>
+              {myPart < 0
+                ? "Shares add up to more than the amount."
+                : `Your part: ${formatMoney(myPart)}`}
+            </p>
+          )}
+        </>
+      )}
+    </fieldset>
   );
 }

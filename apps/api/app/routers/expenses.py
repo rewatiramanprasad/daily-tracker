@@ -5,12 +5,12 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import extract, func
-from sqlmodel import select
+from sqlalchemy import delete, extract, func
+from sqlmodel import col, select
 
 from app.auth import CurrentUser
 from app.db import SessionDep
-from app.models import Category, Expense
+from app.models import Category, Expense, ExpenseSplit, Friend
 from app.routers.categories import get_owned_category
 from app.schemas import (
     CategoryTotal,
@@ -18,6 +18,7 @@ from app.schemas import (
     ExpenseOut,
     MonthlySummary,
     MonthTotal,
+    SplitOut,
     SubcategoryTotal,
     YearlySummary,
 )
@@ -27,14 +28,62 @@ router = APIRouter(prefix="/v1/expenses", tags=["expenses"])
 ZERO = Decimal("0.00")
 
 
+async def friend_by_name(session: SessionDep, user_id: uuid.UUID, name: str) -> Friend:
+    """The friend with this name in any letter case, created on first use."""
+    friend = (
+        await session.exec(
+            select(Friend).where(
+                Friend.user_id == user_id, func.lower(Friend.name) == name.casefold()
+            )
+        )
+    ).first()
+    if not friend:
+        friend = Friend(user_id=user_id, name=name)
+        session.add(friend)
+        await session.flush()
+    return friend
+
+
+async def _with_splits(session: SessionDep, expenses: list[Expense]) -> list[ExpenseOut]:
+    rows = (
+        await session.exec(
+            select(ExpenseSplit, Friend)
+            .join(Friend, col(ExpenseSplit.friend_id) == Friend.id)
+            .where(col(ExpenseSplit.expense_id).in_([e.id for e in expenses]))
+            .order_by(Friend.name)
+        )
+    ).all()
+    splits: dict[uuid.UUID, list[SplitOut]] = defaultdict(list)
+    for split, friend in rows:
+        splits[split.expense_id].append(
+            SplitOut(
+                friend_id=friend.id,
+                friend_name=friend.name,
+                amount=split.amount,
+                paid=split.paid_at is not None,
+            )
+        )
+    return [
+        ExpenseOut.model_validate(e, from_attributes=True).model_copy(
+            update={"splits": splits[e.id]}
+        )
+        for e in expenses
+    ]
+
+
 @router.post("", response_model=ExpenseOut, status_code=status.HTTP_201_CREATED)
 async def create_expense(body: ExpenseCreate, session: SessionDep, user: CurrentUser):
+    """Add an expense. `splits` records what friends owe you for it."""
     await get_owned_category(session, user.id, body.category_id)
-    expense = Expense(user_id=user.id, **body.model_dump())
+    expense = Expense(user_id=user.id, **body.model_dump(exclude={"splits"}))
     session.add(expense)
+    await session.flush()
+    for split in body.splits:
+        friend = await friend_by_name(session, user.id, split.friend_name)
+        session.add(ExpenseSplit(expense_id=expense.id, friend_id=friend.id, amount=split.amount))
     await session.commit()
     await session.refresh(expense)
-    return expense
+    return (await _with_splits(session, [expense]))[0]
 
 
 @router.get("", response_model=list[ExpenseOut])
@@ -50,7 +99,7 @@ async def list_expenses(
         .where(Expense.user_id == user.id, Expense.spent_on >= start, Expense.spent_on <= end)
         .order_by(Expense.spent_on.desc(), Expense.created_at.desc())
     )
-    return rows.all()
+    return await _with_splits(session, list(rows.all()))
 
 
 @router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -58,6 +107,8 @@ async def delete_expense(expense_id: uuid.UUID, session: SessionDep, user: Curre
     expense = await session.get(Expense, expense_id)
     if not expense or expense.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Expense not found")
+    # Postgres cascades this too; done here so every database behaves the same.
+    await session.exec(delete(ExpenseSplit).where(col(ExpenseSplit.expense_id) == expense_id))
     await session.delete(expense)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

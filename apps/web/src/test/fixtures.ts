@@ -92,6 +92,7 @@ export function expense(overrides: Partial<Schemas["ExpenseOut"]> = {}): Schemas
     spent_on: "2026-11-30",
     payment_mode: "upi",
     note: null,
+    splits: [],
     ...overrides,
   };
 }

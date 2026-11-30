@@ -77,3 +77,11 @@ export const CalendarIcon = (p: IconProps) => (
     <path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2" />
   </Svg>
 );
+
+export const SplitIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="3" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 15.5a4.5 4.5 0 0 1 8 4.5" />
+  </Svg>
+);

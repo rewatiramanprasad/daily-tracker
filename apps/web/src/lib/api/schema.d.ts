@@ -130,7 +130,10 @@ export interface paths {
          */
         get: operations["list_expenses_v1_expenses_get"];
         put?: never;
-        /** Create Expense */
+        /**
+         * Create Expense
+         * @description Add an expense. `splits` records what friends owe you for it.
+         */
         post: operations["create_expense_v1_expenses_post"];
         delete?: never;
         options?: never;
@@ -339,6 +342,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Friends
+         * @description Everyone the user has split with, A–Z, with what each still owes.
+         *     The web app offers these names when typing, so they stay consistent.
+         */
+        get: operations["list_friends_v1_friends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Up
+         * @description Mark every unpaid share in the period as paid ("they paid me back").
+         */
+        post: operations["settle_up_v1_friends__friend_id__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Statement
+         * @description This friend's shares between `from` and `to` (inclusive), oldest first.
+         */
+        get: operations["statement_v1_friends__friend_id__statement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -373,6 +437,26 @@ export interface paths {
          */
         get: operations["protein_day_v1_protein_day_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/splits/{split_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Paid
+         * @description Mark one share paid, or undo it.
+         */
+        put: operations["set_paid_v1_splits__split_id__paid_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -511,6 +595,11 @@ export interface components {
              * Format: date
              */
             spent_on: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitIn"][];
         };
         /** ExpenseOut */
         ExpenseOut: {
@@ -535,6 +624,11 @@ export interface components {
              * Format: date
              */
             spent_on: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitOut"][];
         };
         /** FavoriteIn */
         FavoriteIn: {
@@ -598,6 +692,38 @@ export interface components {
             /** Serving Label */
             serving_label: string;
         };
+        /** FriendOut */
+        FriendOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** FriendStatement */
+        FriendStatement: {
+            friend: components["schemas"]["FriendOut"];
+            /** Items */
+            items: components["schemas"]["StatementItem"][];
+            /** Total Paid */
+            total_paid: string;
+            /** Total Share */
+            total_share: string;
+        };
+        /** FriendSummary */
+        FriendSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owes */
+            owes: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -625,6 +751,11 @@ export interface components {
             total: string;
             /** Year */
             year: number;
+        };
+        /** PaidIn */
+        PaidIn: {
+            /** Paid */
+            paid: boolean;
         };
         /**
          * PaymentMode
@@ -694,6 +825,58 @@ export interface components {
             quantity_g: number;
             /** Times Logged */
             times_logged: number;
+        };
+        /** SplitIn */
+        SplitIn: {
+            /** Amount */
+            amount: number | string;
+            /** Friend Name */
+            friend_name: string;
+        };
+        /** SplitOut */
+        SplitOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Friend Id
+             * Format: uuid
+             */
+            friend_id: string;
+            /** Friend Name */
+            friend_name: string;
+            /**
+             * Paid
+             * @default false
+             */
+            paid: boolean;
+        };
+        /** StatementItem */
+        StatementItem: {
+            /** Category */
+            category: string;
+            /**
+             * Expense Id
+             * Format: uuid
+             */
+            expense_id: string;
+            /** Note */
+            note: string | null;
+            /** Paid */
+            paid: boolean;
+            /** Share */
+            share: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /**
+             * Split Id
+             * Format: uuid
+             */
+            split_id: string;
+            /** Total */
+            total: string;
         };
         /** SubcategoryTotal */
         SubcategoryTotal: {
@@ -1420,6 +1603,94 @@ export interface operations {
             };
         };
     };
+    list_friends_v1_friends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendSummary"][];
+                };
+            };
+        };
+    };
+    settle_up_v1_friends__friend_id__settle_post: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    statement_v1_friends__friend_id__statement_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_me_v1_me_get: {
         parameters: {
             query?: never;
@@ -1492,6 +1763,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProteinDay"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_paid_v1_splits__split_id__paid_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                split_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
