@@ -13,6 +13,7 @@ import {
   PlusIcon,
   ProteinIcon,
   SettingsIcon,
+  SplitIcon,
   WalletIcon,
 } from "@/components/icons";
 import { Button, cx } from "@/components/ui";
@@ -24,6 +25,7 @@ const NAV = [
   { href: "/calendar", label: "Calendar" },
   { href: "/protein", label: "Protein" },
   { href: "/expenses", label: "Expenses" },
+  { href: "/split", label: "Split" },
   { href: "/reports", label: "Reports" },
   { href: "/settings", label: "Settings" },
 ] as const;
@@ -43,6 +45,7 @@ const QUICK_ADD = [
 const MORE = [
   { href: "/protein", label: "Protein", Icon: ProteinIcon },
   { href: "/expenses", label: "Expenses", Icon: WalletIcon },
+  { href: "/split", label: "Split & share", Icon: SplitIcon },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
 ] as const;
 
