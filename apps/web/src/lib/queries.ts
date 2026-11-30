@@ -15,6 +15,7 @@ export const keys = {
   recentFoods: ["recent-foods"] as const,
   favorites: ["favorites"] as const,
   fridge: ["fridge"] as const,
+  habits: (date: string) => ["habits", date] as const,
   friends: ["friends"] as const,
   statement: (friendId: string, from: string, to: string) =>
     ["statement", friendId, from, to] as const,
@@ -325,6 +326,63 @@ export function useSettleUp() {
         }),
       ),
     onSuccess: () => invalidateSplits(qc),
+  });
+}
+
+export function useHabits(date: string) {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.habits(date),
+    queryFn: async () => unwrap(await api.GET("/v1/habits", { params: { query: { date } } })),
+    enabled: signedIn,
+  });
+}
+
+export function useCreateHabit() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["HabitIn"]) => unwrap(await api.POST("/v1/habits", { body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["habits"] }),
+  });
+}
+
+export function useDeleteHabit() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (habitId: string) =>
+      unwrap(await api.DELETE("/v1/habits/{habit_id}", { params: { path: { habit_id: habitId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["habits"] }),
+  });
+}
+
+/**
+ * Set a habit's count for a day. The screen updates at once (optimistic), so tapping +
+ * twice quickly sends 6 then 7, not 6 twice. The server's reply then fills in streaks.
+ */
+export function useSetHabitCount(date: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const key = keys.habits(date);
+  const patch = (id: string, change: (h: Schemas["HabitDay"]) => Schemas["HabitDay"]) =>
+    qc.setQueryData<Schemas["HabitDay"][]>(key, (old) =>
+      old?.map((h) => (h.id === id ? change(h) : h)),
+    );
+  return useMutation({
+    mutationFn: async (v: { habitId: string; count: number }) =>
+      unwrap(
+        await api.PUT("/v1/habits/{habit_id}/days/{on}", {
+          params: { path: { habit_id: v.habitId, on: date } },
+          body: { count: v.count },
+        }),
+      ),
+    onMutate: ({ habitId, count }) =>
+      patch(habitId, (h) => ({ ...h, count, done: count >= h.target })),
+    // A slower reply to an earlier tap must not undo a newer optimistic count.
+    onSuccess: (saved) => patch(saved.id, (h) => (h.count === saved.count ? saved : h)),
+    onError: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
 
