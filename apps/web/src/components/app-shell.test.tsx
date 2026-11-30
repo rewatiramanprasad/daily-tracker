@@ -39,6 +39,7 @@ describe("AppShell: desktop top navigation", () => {
       ["Protein", "/protein"],
       ["Expenses", "/expenses"],
       ["Split", "/split"],
+      ["Habits", "/habits"],
       ["Reports", "/reports"],
       ["Settings", "/settings"],
     ]) {
@@ -117,7 +118,7 @@ describe("AppShell: mobile tab bar", () => {
     );
   });
 
-  it("More opens Protein, Expenses, Split, Settings and Log out", async () => {
+  it("More opens Protein, Expenses, Split, Habits, Settings and Log out", async () => {
     const { user, auth } = renderWithProviders(<AppShell>x</AppShell>);
     await user.click(within(tabBar()).getByRole("button", { name: "More" }));
     const sheet = screen.getByRole("dialog", { name: "More" });
@@ -125,6 +126,7 @@ describe("AppShell: mobile tab bar", () => {
       [/protein/i, "/protein"],
       [/expenses/i, "/expenses"],
       [/split/i, "/split"],
+      [/habits/i, "/habits"],
       [/settings/i, "/settings"],
     ] as const) {
       expect(within(sheet).getByRole("link", { name })).toHaveAttribute("href", href);
