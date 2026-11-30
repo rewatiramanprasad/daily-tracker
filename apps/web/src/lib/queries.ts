@@ -14,6 +14,7 @@ export const keys = {
   calendar: (year: number, month: number) => ["calendar", year, month] as const,
   recentFoods: ["recent-foods"] as const,
   favorites: ["favorites"] as const,
+  fridge: ["fridge"] as const,
   budgets: ["budgets"] as const,
   budgetStatus: (year: number, month: number) => ["budget-status", year, month] as const,
 };
@@ -227,6 +228,34 @@ export function useToggleFavorite() {
         : unwrap(await api.DELETE("/v1/favorites/{food_id}", path));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.favorites }),
+  });
+}
+
+export function useFridge() {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.fridge,
+    queryFn: async () => unwrap(await api.GET("/v1/fridge")),
+    enabled: signedIn,
+  });
+}
+
+/** Put a food in the fridge or take it out. Suggestions change, so they refresh too. */
+export function useToggleFridge() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { foodId: number; inFridge: boolean }) => {
+      const path = { params: { path: { food_id: v.foodId } } };
+      return v.inFridge
+        ? unwrap(await api.PUT("/v1/fridge/{food_id}", path))
+        : unwrap(await api.DELETE("/v1/fridge/{food_id}", path));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.fridge });
+      qc.invalidateQueries({ queryKey: ["protein-day"] });
+    },
   });
 }
 
