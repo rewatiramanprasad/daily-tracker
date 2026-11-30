@@ -8,32 +8,37 @@ import { SplitShare } from "./split-share";
 
 const TODAY = "2026-11-30";
 const FRIENDS = [
-  { id: "f-1", name: "Amit" },
-  { id: "f-2", name: "Rahul" },
+  { id: "f-1", name: "Amit", owes: "0.00" },
+  { id: "f-2", name: "Rahul", owes: "190.00" },
 ];
 
-function statement(friend = FRIENDS[1]): Schemas["FriendStatement"] {
+function statement(f = FRIENDS[1]): Schemas["FriendStatement"] {
   return {
-    friend,
+    friend: { id: f.id, name: f.name },
     items: [
       {
-        expense_id: "e-1",
+        split_id: "s-1",
+      expense_id: "e-1",
         spent_on: "2026-11-05",
         category: "Food › Lunch",
         note: "Thali",
         total: "300.00",
         share: "150.00",
+        paid: false,
       },
       {
-        expense_id: "e-2",
+        split_id: "s-2",
+      expense_id: "e-2",
         spent_on: "2026-11-20",
         category: "Travel › Metro",
         note: null,
         total: "80.00",
         share: "40.00",
+        paid: false,
       },
     ],
     total_share: "190.00",
+    total_paid: "0.00",
   };
 }
 
@@ -46,6 +51,15 @@ function mockApi(friends = FRIENDS, empty = false) {
       asked.push(`${params.id} ${q.get("from")}..${q.get("to")}`);
       const s = statement(friends.find((f) => f.id === params.id));
       return HttpResponse.json(empty ? { ...s, items: [], total_share: "0.00" } : s);
+    }),
+    http.put(`${API}/v1/splits/:id/paid`, async ({ params, request }) => {
+      asked.push(`paid ${params.id} ${JSON.stringify(await request.json())}`);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${API}/v1/friends/:id/settle`, ({ params, request }) => {
+      const q = new URL(request.url).searchParams;
+      asked.push(`settle ${params.id} ${q.get("from")}..${q.get("to")}`);
+      return HttpResponse.json(statement());
     }),
   );
   return asked;
@@ -105,5 +119,84 @@ describe("Split & share", () => {
     renderWithProviders(<SplitShare today={TODAY} />);
     expect(await screen.findByText(/nothing to share/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /whatsapp/i })).not.toBeInTheDocument();
+  });
+
+  it("shows what each friend still owes in the picker", async () => {
+    mockApi();
+    renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByRole("option", { name: "Rahul · owes ₹190.00" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Amit" })).toBeInTheDocument();
+  });
+
+  it("marks one share as paid", async () => {
+    const asked = mockApi();
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.selectOptions(await screen.findByLabelText(/friend/i), "f-2");
+    await user.click(await screen.findByRole("button", { name: /mark 5 nov food › lunch as paid/i }));
+    await waitFor(() => expect(asked).toContain('paid s-1 {"paid":true}'));
+  });
+
+  it("settles everything in the period at once", async () => {
+    const asked = mockApi();
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.selectOptions(await screen.findByLabelText(/friend/i), "f-2");
+    await user.click(await screen.findByRole("button", { name: /rahul paid it all back/i }));
+    await waitFor(() => expect(asked).toContain("settle f-2 2026-11-01..2026-11-30"));
+  });
+});
+
+describe("Split & share with paid shares", () => {
+  function mockPaid(allPaid: boolean) {
+    const s = statement();
+    const items = s.items.map((i, n) => ({ ...i, paid: allPaid || n === 0 }));
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API}/v1/friends`, () => HttpResponse.json([FRIENDS[1]])),
+      http.get(`${API}/v1/friends/:id/statement`, () =>
+        HttpResponse.json({
+          ...s,
+          items,
+          total_share: allPaid ? "0.00" : "40.00",
+          total_paid: allPaid ? "190.00" : "150.00",
+        }),
+      ),
+      http.put(`${API}/v1/splits/:id/paid`, async ({ params, request }) => {
+        asked.push(`paid ${params.id} ${JSON.stringify(await request.json())}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    return asked;
+  }
+
+  it("shows paid shares as paid, and sends only what is still owed", async () => {
+    mockPaid(false);
+    renderWithProviders(<SplitShare today={TODAY} />);
+    const list = await screen.findByRole("list", { name: /what rahul owes/i });
+    const [first, second] = within(list).getAllByRole("listitem");
+    expect(within(first).getByText(/paid ✓/i)).toBeInTheDocument();
+    expect(within(second).queryByText(/paid ✓/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/still owes: ₹40.00/i)).toBeInTheDocument();
+    expect(screen.getByText(/paid back: ₹150.00/i)).toBeInTheDocument();
+
+    const href = screen.getByRole("link", { name: /whatsapp/i }).getAttribute("href")!;
+    const text = decodeURIComponent(href.split("text=")[1]);
+    expect(text).not.toContain("Food › Lunch");
+    expect(text).toContain("Travel › Metro");
+    expect(text).toContain("Total: ₹40.00");
+  });
+
+  it("can undo a share marked paid by mistake", async () => {
+    const asked = mockPaid(false);
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /mark 5 nov food › lunch as not paid/i }));
+    await waitFor(() => expect(asked).toContain('paid s-1 {"paid":false}'));
+  });
+
+  it("says all paid up and offers nothing to send", async () => {
+    mockPaid(true);
+    renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByText(/all paid up/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /whatsapp/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /paid it all back/i })).not.toBeInTheDocument();
   });
 });

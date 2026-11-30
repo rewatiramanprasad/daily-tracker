@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Card, ErrorMessage, SelectField } from "@/components/ui";
+import { Button, Card, ErrorMessage, SelectField } from "@/components/ui";
 import { formatMoney, monthLabel, monthRange } from "@/lib/format";
-import { useFriends, useFriendStatement } from "@/lib/queries";
+import { useFriends, useFriendStatement, useSetSharePaid, useSettleUp } from "@/lib/queries";
 import { shortDate, statementMessage, whatsappUrl } from "@/lib/split";
 import { useToday } from "@/lib/use-today";
 
@@ -40,6 +40,9 @@ function Share({ today }: { today: string }) {
   const list = friends.data ?? [];
   const friend = list.find((f) => f.id === friendId) ?? list[0];
   const statement = useFriendStatement(friend?.id, from, to);
+  const setPaid = useSetSharePaid();
+  const settle = useSettleUp();
+  const busy = setPaid.isPending || settle.isPending;
 
   if (friends.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (friends.isError) return <ErrorMessage error={friends.error} />;
@@ -65,7 +68,7 @@ function Share({ today }: { today: string }) {
           >
             {list.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.name}
+                {Number(f.owes) > 0 ? `${f.name} · owes ${formatMoney(f.owes)}` : f.name}
               </option>
             ))}
           </SelectField>
@@ -106,35 +109,82 @@ function Share({ today }: { today: string }) {
                   aria-label={`What ${statement.data.friend.name} owes`}
                   className="flex flex-col divide-y divide-border"
                 >
-                  {statement.data.items.map((i) => (
-                    <li key={i.expense_id} className="flex justify-between gap-4 py-2 text-sm">
-                      <div>
-                        <p className="font-medium">{i.category}</p>
-                        <p className="text-muted-foreground">
-                          {shortDate(i.spent_on)}
-                          {i.note ? ` · ${i.note}` : ""}
-                        </p>
-                      </div>
-                      <p className="text-right">
-                        <span className="font-medium">{formatMoney(i.share)}</span>
-                        <span className="text-muted-foreground"> of {formatMoney(i.total)}</span>
-                      </p>
-                    </li>
-                  ))}
+                  {statement.data.items.map((i) => {
+                    const what = `${shortDate(i.spent_on)} ${i.category}`;
+                    return (
+                      <li
+                        key={i.split_id}
+                        className="flex items-center justify-between gap-3 py-2 text-sm"
+                      >
+                        <div className={i.paid ? "text-muted-foreground" : undefined}>
+                          <p className="font-medium">{i.category}</p>
+                          <p className="text-muted-foreground">
+                            {shortDate(i.spent_on)}
+                            {i.note ? ` · ${i.note}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <p className="text-right">
+                            <span className={i.paid ? "font-medium line-through" : "font-medium"}>
+                              {formatMoney(i.share)}
+                            </span>
+                            <span className="text-muted-foreground"> of {formatMoney(i.total)}</span>
+                            {i.paid && (
+                              <span className="block text-xs font-medium text-success">Paid ✓</span>
+                            )}
+                          </p>
+                          <Button
+                            variant="ghost"
+                            className="border border-border px-2 text-xs"
+                            aria-label={`Mark ${what} as ${i.paid ? "not paid" : "paid"}`}
+                            disabled={busy}
+                            onClick={() => setPaid.mutate({ splitId: i.split_id, paid: !i.paid })}
+                          >
+                            {i.paid ? "Undo" : "Paid"}
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
-                <p className="text-right font-semibold tabular-nums">
-                  Total: {formatMoney(statement.data.total_share)}
-                </p>
-                <a
-                  href={whatsappUrl(statementMessage(statement.data, label))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Send to ${statement.data.friend.name} on WhatsApp`}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/90"
-                >
-                  <span aria-hidden>💬</span>
-                  Send on WhatsApp
-                </a>
+                <div className="flex flex-col items-end gap-0.5 tabular-nums">
+                  {Number(statement.data.total_paid) > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Paid back: {formatMoney(statement.data.total_paid)}
+                    </p>
+                  )}
+                  <p className="font-semibold">
+                    {Number(statement.data.total_paid) > 0 ? "Still owes" : "Total"}:{" "}
+                    {formatMoney(statement.data.total_share)}
+                  </p>
+                </div>
+                <ErrorMessage error={setPaid.error ?? settle.error} />
+                {Number(statement.data.total_share) === 0 ? (
+                  <p className="text-sm font-medium text-success">
+                    <span aria-hidden>🎉 </span>All paid up for this period.
+                  </p>
+                ) : (
+                  <>
+                    <a
+                      href={whatsappUrl(statementMessage(statement.data, label))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Send to ${statement.data.friend.name} on WhatsApp`}
+                      className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      <span aria-hidden>💬</span>
+                      Send on WhatsApp
+                    </a>
+                    <Button
+                      variant="ghost"
+                      className="border border-border"
+                      disabled={busy}
+                      onClick={() => settle.mutate({ friendId: statement.data.friend.id, from, to })}
+                    >
+                      {statement.data.friend.name} paid it all back
+                    </Button>
+                  </>
+                )}
               </>
             )}
           </section>
