@@ -133,6 +133,30 @@ class FridgeItem(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 
+class Friend(SQLModel, table=True):
+    """Someone the user splits expenses with. Names are reused, so they stay consistent."""
+
+    __tablename__ = "friends"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    name: str = Field(max_length=50)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class ExpenseSplit(SQLModel, table=True):
+    """The part of an expense a friend owes the user."""
+
+    __tablename__ = "expense_splits"
+    __table_args__ = (UniqueConstraint("expense_id", "friend_id"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    expense_id: uuid.UUID = Field(foreign_key="expenses.id", index=True, ondelete="CASCADE")
+    friend_id: uuid.UUID = Field(foreign_key="friends.id", index=True, ondelete="CASCADE")
+    amount: Decimal = Field(sa_type=Numeric(12, 2))
+
+
 class Budget(SQLModel, table=True):
     """Monthly spending limit for a top-level category. Repeats every month."""
 

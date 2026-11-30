@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models import DietType, Meal, PaymentMode, ProteinGoal
 
@@ -40,7 +40,31 @@ class CategoryCreate(BaseModel):
     icon: str | None = Field(default=None, max_length=20)
 
 
-class ExpenseCreate(BaseModel):
+def clean_name(name: str) -> str:
+    """'  rahul   SHARMA ' and 'Rahul Sharma' are the same person: trim and collapse spaces."""
+    return " ".join(name.split())
+
+
+class SplitIn(BaseModel):
+    friend_name: str = Field(max_length=50)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+    @field_validator("friend_name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = clean_name(v)
+        if not v:
+            raise ValueError("Friend name is required")
+        return v
+
+
+class SplitOut(BaseModel):
+    friend_id: uuid.UUID
+    friend_name: str
+    amount: Decimal
+
+
+class ExpenseBase(BaseModel):
     category_id: uuid.UUID
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     spent_on: date
@@ -48,8 +72,42 @@ class ExpenseCreate(BaseModel):
     note: str | None = Field(default=None, max_length=255)
 
 
-class ExpenseOut(ExpenseCreate):
+class ExpenseCreate(ExpenseBase):
+    splits: list[SplitIn] = Field(default=[], max_length=20)
+
+    @model_validator(mode="after")
+    def _splits_fit(self) -> "ExpenseCreate":
+        names = [s.friend_name.casefold() for s in self.splits]
+        if len(names) != len(set(names)):
+            raise ValueError("Each friend can appear only once")
+        if sum((s.amount for s in self.splits), Decimal(0)) > self.amount:
+            raise ValueError("Friends' shares add up to more than the expense")
+        return self
+
+
+class ExpenseOut(ExpenseBase):
     id: uuid.UUID
+    splits: list[SplitOut] = []
+
+
+class FriendOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class StatementItem(BaseModel):
+    expense_id: uuid.UUID
+    spent_on: date
+    category: str  # "Food › Lunch"
+    note: str | None
+    total: Decimal  # what the user paid
+    share: Decimal  # what this friend owes
+
+
+class FriendStatement(BaseModel):
+    friend: FriendOut
+    items: list[StatementItem]
+    total_share: Decimal
 
 
 class SubcategoryTotal(BaseModel):
