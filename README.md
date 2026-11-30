@@ -17,8 +17,8 @@ workspace and no shared package. Deploy each one by pointing its platform at its
 
 | App | Platform | Root directory | Build | Start |
 |---|---|---|---|---|
-| API | Render / Railway | `apps/api` | `uv sync --frozen && uv run alembic upgrade head` | `uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| Web | Vercel | `apps/web` | auto-detected (Next.js + pnpm) | auto |
+| API | Render (`render.yaml`) | `apps/api` | `pip install uv && uv sync --frozen --no-dev` | `.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Web | Vercel (`vercel.json`) | `apps/web` | `vercel build` in CI/CD | n/a |
 | Mobile | Expo EAS | `apps/mobile` | `eas build` | n/a |
 
 ## API
@@ -94,9 +94,7 @@ After changing the API, refresh the typed client:
 - Phones get a bottom tab bar (Today · Calendar · + · Reports · More); tablets and up get top navigation.
 - Status never relies on colour alone: every coloured state has a label, sign or icon.
 
-## GitHub Actions
+## CI/CD
 
-- `api-ci.yml`: lint and tests when `apps/api` changes
-- `web-ci.yml`: lint, typecheck, tests and build when `apps/web` changes
-- `supabase-keepalive.yml`: daily ping so the free Supabase project doesn't pause.
-  Needs the repo secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+Every push runs CI; merging to `main` runs CI, then migrates Supabase and deploys the API
+(Render) and the website (Vercel). Setup steps and secrets: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
