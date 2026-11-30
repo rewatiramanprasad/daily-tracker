@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { expense, profile, proteinDay } from "@/test/fixtures";
@@ -14,6 +14,7 @@ function mockApi(
     spent = [expense({ amount: "150.00" }), expense({ id: "e-2", amount: "40.00" })],
     weight = "70.0" as string | null,
     budgets = [] as unknown[],
+    habits = [] as unknown[],
   } = {},
 ) {
   const seen: Record<string, string> = {};
@@ -22,6 +23,14 @@ function mockApi(
       HttpResponse.json(profile({ display_name: name, weight_kg: weight })),
     ),
     http.get(`${API}/v1/protein/day`, () => HttpResponse.json(proteinDay())),
+    http.get(`${API}/v1/habits`, ({ request }) => {
+      seen.habits = new URL(request.url).searchParams.get("date")!;
+      return HttpResponse.json(habits);
+    }),
+    http.put(`${API}/v1/habits/:id/days/:day`, async ({ params, request }) => {
+      seen.count = `${params.id} ${params.day} ${((await request.json()) as { count: number }).count}`;
+      return HttpResponse.json(habits[0] as object);
+    }),
     http.get(`${API}/v1/expenses`, ({ request }) => {
       const q = new URL(request.url).searchParams;
       seen.expenses = `${q.get("from")}..${q.get("to")}`;
@@ -118,6 +127,35 @@ describe("TodayDashboard", () => {
     expect(await screen.findByRole("link", { name: /set monthly budgets/i })).toHaveAttribute(
       "href",
       "/settings",
+    );
+  });
+
+  it("shows today's habits and logs water right there", async () => {
+    const seen = mockApi("Raman", {
+      habits: [
+        {
+          id: "h-water", name: "Water", emoji: "💧", target: 8, unit: "glasses",
+          date: TODAY, count: 3, done: false, streak: 2, best_streak: 5,
+        },
+      ],
+    });
+    const { user } = renderWithProviders(<TodayDashboard today={TODAY} />);
+    const card = await screen.findByRole("region", { name: /habits/i });
+    expect(await within(card).findByText("3 / 8 glasses")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /all habits/i })).toHaveAttribute("href", "/habits");
+    expect(within(card).queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: /add one water/i }));
+    await waitFor(() => expect(seen.count).toBe(`h-water ${TODAY} 4`));
+    expect(seen.habits).toBe(TODAY);
+  });
+
+  it("invites you to track water when there are no habits", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const card = await screen.findByRole("region", { name: /habits/i });
+    expect(await within(card).findByRole("link", { name: /track water/i })).toHaveAttribute(
+      "href",
+      "/habits",
     );
   });
 });
