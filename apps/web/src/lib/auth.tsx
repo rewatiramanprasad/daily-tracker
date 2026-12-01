@@ -66,7 +66,13 @@ export function AuthProvider({
         if (error) throw error;
       },
       async signUp(email, password) {
-        const { data, error } = await auth().signUp({ email, password });
+        // The confirmation email links back to the site you signed up on
+        // (localhost in dev, Vercel in prod) instead of Supabase's Site URL.
+        const { data, error } = await auth().signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/today` },
+        });
         if (error) throw error;
         return data.session ? "signed-in" : "confirm-email";
       },
