@@ -10,6 +10,11 @@ describe("Landing page", () => {
     expect(screen.getByRole("heading", { name: /expense tracker/i })).toBeInTheDocument();
   });
 
+  it("shows the app logo", () => {
+    render(<Home />);
+    expect(screen.getByRole("img", { name: "Daily Tracker" })).toBeInTheDocument();
+  });
+
   it("links to login", () => {
     render(<Home />);
     expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute("href", "/login");

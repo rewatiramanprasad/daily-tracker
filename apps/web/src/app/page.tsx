@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 
 const features = [
   {
@@ -15,6 +16,7 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-12 px-6 py-20">
       <section className="flex flex-col gap-6">
+        <Logo size={56} />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Daily Tracker</h1>
         <p className="max-w-xl text-lg text-muted-foreground">
           One place to plan what you eat and track what you spend, every single day.
