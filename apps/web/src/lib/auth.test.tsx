@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
-import { supabaseHandlers } from "@/test/supabase";
+import { SUPABASE, fakeSession, supabaseHandlers } from "@/test/supabase";
 import { AuthProvider, useAuth } from "./auth";
 import { createSupabaseClient } from "./supabase";
 
@@ -72,6 +73,20 @@ describe("AuthProvider", () => {
     const { user, alerts } = setup();
     await user.click(await screen.findByText("sign up"));
     await waitFor(() => expect(alerts).toEqual(["confirm-email"]));
+  });
+
+  it("sends the confirmation link back to this site, not the Supabase default", async () => {
+    let redirect: string | null = null;
+    server.use(
+      http.post(`${SUPABASE}/auth/v1/signup`, ({ request }) => {
+        redirect = new URL(request.url).searchParams.get("redirect_to");
+        return HttpResponse.json({ ...fakeSession("new@test.dev").user });
+      }),
+    );
+    const { user, alerts } = setup();
+    await user.click(await screen.findByText("sign up"));
+    await waitFor(() => expect(alerts).toEqual(["confirm-email"]));
+    expect(redirect).toBe(`${window.location.origin}/today`);
   });
 
   it("signs out", async () => {
