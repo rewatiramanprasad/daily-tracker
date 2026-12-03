@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { DIETS, PROTEIN_GOALS } from "@/lib/labels";
+import { DIETS, PROTEIN_GOALS, ZODIAC_SIGNS } from "@/lib/labels";
 import { useProfile, useUpdateProfile } from "@/lib/queries";
 
 export function SettingsForm() {
@@ -19,6 +19,7 @@ function ProfileFields({ initial }: { initial: Schemas["ProfileOut"] }) {
   const [weight, setWeight] = useState(initial.weight_kg ? String(Number(initial.weight_kg)) : "");
   const [goal, setGoal] = useState(initial.protein_goal);
   const [diet, setDiet] = useState(initial.diet_type);
+  const [sign, setSign] = useState(initial.zodiac_sign ?? "");
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,6 +28,7 @@ function ProfileFields({ initial }: { initial: Schemas["ProfileOut"] }) {
       weight_kg: weight ? Number(weight) : null,
       protein_goal: goal,
       diet_type: diet,
+      zodiac_sign: (sign || null) as Schemas["ZodiacSign"] | null,
     });
   }
 
@@ -60,6 +62,14 @@ function ProfileFields({ initial }: { initial: Schemas["ProfileOut"] }) {
         onChange={(e) => setDiet(e.target.value as Schemas["DietType"])}
       >
         {Object.entries(DIETS).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </SelectField>
+      <SelectField label="Zodiac sign" value={sign} onChange={(e) => setSign(e.target.value)}>
+        <option value="">Not set</option>
+        {Object.entries(ZODIAC_SIGNS).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>

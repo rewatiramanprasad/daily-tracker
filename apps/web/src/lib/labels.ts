@@ -28,3 +28,24 @@ export const PAYMENT_MODES: Record<Schemas["PaymentMode"], string> = {
   netbanking: "Net banking",
   other: "Other",
 };
+
+/** Sun signs with symbol and date range, so people who don't know theirs can find it. */
+export const ZODIAC_SIGNS: Record<Schemas["ZodiacSign"], string> = {
+  aries: "♈ Aries (21 Mar – 19 Apr)",
+  taurus: "♉ Taurus (20 Apr – 20 May)",
+  gemini: "♊ Gemini (21 May – 20 Jun)",
+  cancer: "♋ Cancer (21 Jun – 22 Jul)",
+  leo: "♌ Leo (23 Jul – 22 Aug)",
+  virgo: "♍ Virgo (23 Aug – 22 Sep)",
+  libra: "♎ Libra (23 Sep – 22 Oct)",
+  scorpio: "♏ Scorpio (23 Oct – 21 Nov)",
+  sagittarius: "♐ Sagittarius (22 Nov – 21 Dec)",
+  capricorn: "♑ Capricorn (22 Dec – 19 Jan)",
+  aquarius: "♒ Aquarius (20 Jan – 18 Feb)",
+  pisces: "♓ Pisces (19 Feb – 20 Mar)",
+};
+
+/** "cancer" → "♋ Cancer" */
+export function signName(sign: Schemas["ZodiacSign"]): string {
+  return ZODIAC_SIGNS[sign].split(" (")[0];
+}

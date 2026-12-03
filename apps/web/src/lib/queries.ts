@@ -16,6 +16,7 @@ export const keys = {
   favorites: ["favorites"] as const,
   fridge: ["fridge"] as const,
   habits: (date: string) => ["habits", date] as const,
+  outfit: (date: string) => ["outfit", date] as const,
   friends: ["friends"] as const,
   statement: (friendId: string, from: string, to: string) =>
     ["statement", friendId, from, to] as const,
@@ -47,8 +48,9 @@ export function useUpdateProfile() {
       unwrap(await api.PATCH("/v1/me", { body })),
     onSuccess: (data) => {
       qc.setQueryData(keys.me, data);
-      // Weight, goal or diet change the protein target and suggestions.
+      // Weight, goal or diet change the protein target and suggestions; the sign, the outfit.
       qc.invalidateQueries({ queryKey: ["protein-day"] });
+      qc.invalidateQueries({ queryKey: ["outfit"] });
     },
   });
 }
@@ -383,6 +385,16 @@ export function useSetHabitCount(date: string) {
     // A slower reply to an earlier tap must not undo a newer optimistic count.
     onSuccess: (saved) => patch(saved.id, (h) => (h.count === saved.count ? saved : h)),
     onError: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+export function useOutfit(date: string) {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.outfit(date),
+    queryFn: async () => unwrap(await api.GET("/v1/outfit", { params: { query: { date } } })),
+    enabled: signedIn,
   });
 }
 
