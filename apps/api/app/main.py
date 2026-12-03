@@ -17,6 +17,7 @@ from app.routers import (
     outfit,
     profile,
     protein,
+    push,
     quick_log,
 )
 
@@ -43,6 +44,7 @@ app.include_router(fridge.router)
 app.include_router(friends.router)
 app.include_router(habits.router)
 app.include_router(outfit.router)
+app.include_router(push.router)
 
 
 @app.get("/health", tags=["health"])

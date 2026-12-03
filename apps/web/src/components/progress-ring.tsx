@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { cx } from "@/components/ui";
 
 const R = 26;
@@ -22,6 +25,12 @@ export function ProgressRing({
   children?: React.ReactNode;
 }) {
   const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  // Starts empty and fills to `share` after the first paint, so the ring animates in.
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(share));
+    return () => cancelAnimationFrame(id);
+  }, [share]);
   return (
     <span className={cx("relative inline-flex shrink-0", className)} style={{ width: size, height: size }}>
       <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden className="-rotate-90">
@@ -34,7 +43,7 @@ export function ProgressRing({
           stroke="currentColor"
           strokeWidth="7"
           strokeLinecap="round"
-          strokeDasharray={`${share * C} ${C}`}
+          strokeDasharray={`${shown * C} ${C}`}
           className="transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none"
         />
       </svg>

@@ -6,6 +6,7 @@ import { Card, CardHeader } from "@/components/ui";
 import { BudgetForm } from "./budget-form";
 import { PaymentForm } from "./payment-form";
 import { SettingsForm } from "./settings-form";
+import { RemindersForm } from "./reminders-form";
 
 export const metadata: Metadata = { title: "Settings · Daily Tracker" };
 
@@ -27,6 +28,12 @@ export default function SettingsPage() {
         <section aria-labelledby="payments-title">
           <CardHeader id="payments-title" title="Get paid back" icon="₹" tone="money" className="mb-4" />
           <PaymentForm />
+        </section>
+      </Card>
+      <Card>
+        <section aria-labelledby="reminders-title">
+          <CardHeader id="reminders-title" title="Reminders" icon="🔔" tone="water" className="mb-4" />
+          <RemindersForm />
         </section>
       </Card>
       <Card>

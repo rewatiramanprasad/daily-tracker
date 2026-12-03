@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Card, CardHeader, ErrorMessage, SelectField } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { signName, ZODIAC_SIGNS } from "@/lib/labels";
 import { useOutfit, useUpdateProfile } from "@/lib/queries";
@@ -27,7 +28,7 @@ export function OutfitCard({ today }: { today: string }) {
       <section aria-labelledby="outfit-title" className="flex flex-col gap-3">
         <CardHeader id="outfit-title" title="Today's colour" icon="👕" tone="money" className="mb-0" />
         {outfit.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : outfit.isError ? (
           <ErrorMessage error={outfit.error} />
         ) : (

@@ -1,0 +1,37 @@
+name: Reminders
+
+# Sends due water and meal reminders. Times are India time (UTC+5:30):
+# 10:00, 13:00, 16:00, 19:00 and 21:00 IST = 04:30, 07:30, 10:30, 13:30, 15:30 UTC.
+# The API works out which reminders are due from the current IST hour, so a
+# late start (GitHub can delay scheduled runs by some minutes) is fine.
+on:
+  schedule:
+    - cron: "30 4,7,10,13,15 * * *"
+  workflow_dispatch:
+    inputs:
+      hour:
+        description: "Pretend it is this IST hour (0-23), for testing. Empty = now."
+        required: false
+
+permissions: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run due reminders
+        env:
+          API_URL: ${{ vars.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          HOUR: ${{ inputs.hour }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::API_URL or CRON_SECRET not set; reminders are off."
+            exit 0
+          fi
+          query=""
+          [ -n "$HOUR" ] && query="?hour=$HOUR"
+          result=$(curl -fsS --max-time 60 -X POST -H "X-Cron-Secret: $CRON_SECRET" "$API_URL/v1/reminders/run$query")
+          echo "$result"
+          echo "### 🔔 Reminders: $result" >> "$GITHUB_STEP_SUMMARY"

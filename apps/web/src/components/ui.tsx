@@ -62,7 +62,7 @@ export function SelectField({
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={cx("rounded-2xl border border-border bg-card p-5 shadow-sm shadow-black/[0.03]", className)}
+      className={cx("animate-rise rounded-2xl border border-border bg-card p-5 shadow-sm shadow-black/[0.03] motion-reduce:animate-none", className)}
       {...props}
     />
   );

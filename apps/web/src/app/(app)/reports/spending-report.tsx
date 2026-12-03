@@ -5,6 +5,7 @@ import { Bar } from "@/components/bar";
 import { BudgetList } from "@/components/budget-list";
 import { CalendarIcon, ChartIcon, WalletIcon } from "@/components/icons";
 import { Button, Card, CardHeader, ErrorMessage, cx } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, monthLabel, monthName } from "@/lib/format";
 import { useBudgetStatus, useMonthlySummary, useYearlySummary } from "@/lib/queries";
@@ -15,7 +16,7 @@ type View = "month" | "year";
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function SpendingReport({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!today) return <Skeleton />;
   return <Report today={today} />;
 }
 
@@ -84,7 +85,7 @@ function Report({ today }: { today: string }) {
       </Card>
 
       {summary.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <Skeleton />
       ) : summary.isError ? (
         <ErrorMessage error={summary.error} />
       ) : (

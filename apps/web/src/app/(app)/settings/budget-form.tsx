@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ErrorMessage, Field } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { useBudgets, useCategories, useSetBudget } from "@/lib/queries";
 
@@ -9,7 +10,7 @@ export function BudgetForm() {
   const categories = useCategories();
   const budgets = useBudgets();
   if (categories.isPending || budgets.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
+    return <Skeleton />;
   }
   if (categories.isError || budgets.isError) {
     return <ErrorMessage error={categories.error ?? budgets.error} />;
