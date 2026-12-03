@@ -92,7 +92,9 @@ export function CardHeader({
   tone = "primary",
   id,
   action,
+  className,
 }: {
+  className?: string;
   title: string;
   icon: React.ReactNode;
   tone?: keyof typeof TONES;
@@ -100,7 +102,7 @@ export function CardHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className={cx("mb-3 flex items-center justify-between gap-3", className)}>
       <h2 id={id} className="flex items-center gap-2.5 font-bold">
         <span aria-hidden className={cx("flex size-8 items-center justify-center rounded-xl [&_svg]:size-[18px]", TONES[tone])}>
           {icon}

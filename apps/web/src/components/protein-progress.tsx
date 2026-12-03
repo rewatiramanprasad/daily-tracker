@@ -20,7 +20,7 @@ export function ProteinProgress({ day }: { day: Schemas["ProteinDay"] }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <p className="text-2xl font-bold">
+        <p className="font-display text-2xl font-extrabold">
           {formatGrams(consumed)} of {formatGrams(day.target_g)}
         </p>
         <p className="text-sm text-muted-foreground">
@@ -61,7 +61,7 @@ function MathItem({
   return (
     <li className="relative rounded-lg bg-muted px-2 py-1.5">
       {op && (
-        <span className="absolute top-1/2 -left-2 -translate-y-1/2 text-sm text-muted-foreground">
+        <span className="absolute top-1/2 -left-[14px] z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-xs font-bold text-foreground">
           {op}
         </span>
       )}
