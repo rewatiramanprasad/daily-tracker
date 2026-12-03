@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Button, Card, ErrorMessage, cx } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import {
   type DayStatus,
@@ -30,7 +31,7 @@ type View = "month" | "day";
 /** Waits for the browser's date (see useToday), then renders the calendar. */
 export function CalendarView({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!today) return <Skeleton />;
   return <Calendar today={today} />;
 }
 
@@ -367,7 +368,7 @@ function DayView({
           </Link>
         </div>
         {protein.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : protein.isError ? (
           <ErrorMessage error={protein.error} />
         ) : (
@@ -402,7 +403,7 @@ function DayView({
           </Link>
         </div>
         {expenses.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : expenses.isError ? (
           <ErrorMessage error={expenses.error} />
         ) : expenses.data.length === 0 ? (

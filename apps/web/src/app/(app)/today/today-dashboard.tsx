@@ -8,6 +8,7 @@ import { PageHero } from "@/components/page-hero";
 import { ProteinProgress } from "@/components/protein-progress";
 import { HabitIcon, ProteinIcon, WalletIcon, ChartIcon } from "@/components/icons";
 import { Card, CardHeader, ErrorMessage } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
 import { nextAction } from "@/lib/next-action";
@@ -29,7 +30,7 @@ const actionClass = "-my-2 inline-flex min-h-11 items-center px-1 text-sm font-s
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function TodayDashboard({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!today) return <Skeleton />;
   return <Dashboard today={today} />;
 }
 
@@ -70,7 +71,7 @@ function Dashboard({ today }: { today: string }) {
           }
         />
         {protein.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : protein.isError ? (
           <ErrorMessage error={protein.error} />
         ) : (
@@ -114,7 +115,7 @@ function Dashboard({ today }: { today: string }) {
       <Card>
         <CardHeader title="Budgets this month" icon={<ChartIcon />} tone="money" />
         {budgets.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : budgets.isError ? (
           <ErrorMessage error={budgets.error} />
         ) : budgets.data.length === 0 ? (
@@ -237,7 +238,7 @@ function HabitsCard({ today }: { today: string }) {
           }
         />
         {habits.isPending ? (
-          <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+          <Skeleton className="mt-3" />
         ) : habits.isError ? (
           <ErrorMessage error={habits.error} />
         ) : habits.data.length === 0 ? (

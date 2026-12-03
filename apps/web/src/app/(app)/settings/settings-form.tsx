@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { Button, ErrorMessage, Field, SelectField } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { DIETS, PROTEIN_GOALS, ZODIAC_SIGNS } from "@/lib/labels";
 import { useProfile, useUpdateProfile } from "@/lib/queries";
 
 export function SettingsForm() {
   const profile = useProfile();
-  if (profile.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (profile.isPending) return <Skeleton />;
   if (profile.isError) return <ErrorMessage error={profile.error} />;
   return <ProfileFields initial={profile.data} />;
 }

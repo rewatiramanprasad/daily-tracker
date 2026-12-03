@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ProteinProgress } from "@/components/protein-progress";
 import { PlusIcon, ProteinIcon } from "@/components/icons";
 import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
+import { EmptyState, Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { formatGrams } from "@/lib/format";
 import { MEALS } from "@/lib/labels";
@@ -25,7 +26,7 @@ import { useToday } from "@/lib/use-today";
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function ProteinTracker({ date: override }: { date?: string }) {
   const date = useToday(override);
-  if (!date) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!date) return <Skeleton />;
   return <Tracker date={date} />;
 }
 
@@ -40,7 +41,7 @@ function Tracker({ date }: { date: string }) {
   const [meal, setMeal] = useState<Schemas["Meal"]>(() => mealForHour(new Date().getHours()));
   const favoriteIds = new Set((favorites.data ?? []).map((f) => f.food.id));
 
-  if (day.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (day.isPending) return <Skeleton />;
   if (day.isError) return <ErrorMessage error={day.error} />;
 
   return (
@@ -82,7 +83,9 @@ function Tracker({ date }: { date: string }) {
       <Card>
         <CardHeader title="Eaten today" icon={<ProteinIcon />} />
         {day.data.logs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
+          <EmptyState emoji="🍽️" title="Nothing logged yet">
+            Tap a Quick add chip or log a food above to start today&apos;s protein.
+          </EmptyState>
         ) : (
           <ul aria-label="Eaten today" className="flex flex-col divide-y divide-border">
             {day.data.logs.map((log) => (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, ErrorMessage, SelectField } from "@/components/ui";
+import { EmptyState, Skeleton } from "@/components/states";
 import { formatMoney, monthLabel, monthRange } from "@/lib/format";
 import {
   useFriends,
@@ -34,7 +35,7 @@ function periodRange(period: Period, today: string) {
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function SplitShare({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!today) return <Skeleton />;
   return <Share today={today} />;
 }
 
@@ -52,15 +53,19 @@ function Share({ today }: { today: string }) {
   const settle = useSettleUp();
   const busy = setPaid.isPending || settle.isPending;
 
-  if (friends.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (friends.isPending) return <Skeleton />;
   if (friends.isError) return <ErrorMessage error={friends.error} />;
   if (list.length === 0) {
     return (
       <Card>
-        <p className="text-sm text-muted-foreground">
-          Split an expense on the Expenses page (tick “Split with friends”) and your friends show
-          up here. Then send each one what they owe on WhatsApp.
-        </p>
+        <EmptyState
+          emoji="👥"
+          title="No splits yet"
+          action={{ label: "Split an expense", href: "/expenses" }}
+        >
+          Split an expense on the Expenses page (tick “Split with friends”) and your friends show up
+          here. Then send each one what they owe on WhatsApp.
+        </EmptyState>
       </Card>
     );
   }
@@ -96,7 +101,7 @@ function Share({ today }: { today: string }) {
 
       <Card>
         {statement.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : statement.isError ? (
           <ErrorMessage error={statement.error} />
         ) : (

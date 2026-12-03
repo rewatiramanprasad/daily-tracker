@@ -4,6 +4,7 @@ import { useState } from "react";
 import { HabitRow } from "@/components/habit-row";
 import { HabitIcon, PlusIcon } from "@/components/icons";
 import { Button, Card, CardHeader, ErrorMessage, Field } from "@/components/ui";
+import { EmptyState, Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { useCreateHabit, useDeleteHabit, useHabits, useSetHabitCount } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
@@ -20,7 +21,7 @@ const STARTERS: Schemas["HabitIn"][] = [
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function HabitsPage({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!today) return <Skeleton />;
   return <Habits today={today} />;
 }
 
@@ -30,7 +31,7 @@ function Habits({ today }: { today: string }) {
   const remove = useDeleteHabit();
   const create = useCreateHabit();
 
-  if (habits.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (habits.isPending) return <Skeleton />;
   if (habits.isError) return <ErrorMessage error={habits.error} />;
 
   const have = new Set(habits.data.map((h) => h.name.toLowerCase()));
@@ -41,9 +42,9 @@ function Habits({ today }: { today: string }) {
       <Card>
         <CardHeader title="Today" icon={<HabitIcon />} tone="habit" className="mb-1" />
         {habits.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No habits yet. Start with water below, or add your own.
-          </p>
+          <EmptyState emoji="💧" title="No habits yet">
+            Start with water below, or add your own.
+          </EmptyState>
         ) : (
           <div className="flex flex-col divide-y divide-border">
             {habits.data.map((h) => (

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ErrorMessage, Field } from "@/components/ui";
+import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { useProfile, useUpdateProfile } from "@/lib/queries";
 import { isUpiId } from "@/lib/upi";
@@ -9,7 +10,7 @@ import { isUpiId } from "@/lib/upi";
 /** UPI ID and/or mobile, added to split statements so friends can pay back. */
 export function PaymentForm() {
   const profile = useProfile();
-  if (profile.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (profile.isPending) return <Skeleton />;
   if (profile.isError) return <ErrorMessage error={profile.error} />;
   return <PaymentFields initial={profile.data} />;
 }

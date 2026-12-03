@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { PlusIcon } from "@/components/icons";
 import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
+import { EmptyState, Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, friendlyDate, monthLabel, monthRange } from "@/lib/format";
 import { PAYMENT_MODES } from "@/lib/labels";
@@ -20,7 +21,7 @@ import { useToday } from "@/lib/use-today";
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function ExpenseTracker({ today: override }: { today?: string }) {
   const today = useToday(override);
-  if (!today) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!today) return <Skeleton />;
   return <Tracker today={today} />;
 }
 
@@ -65,11 +66,13 @@ function Tracker({ today }: { today: string }) {
         </div>
 
         {expenses.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <Skeleton />
         ) : expenses.isError ? (
           <ErrorMessage error={expenses.error} />
         ) : expenses.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No expenses this month.</p>
+          <EmptyState emoji="🧾" title="No expenses this month">
+            Add what you spend above and it shows up here, sorted by day.
+          </EmptyState>
         ) : (
           <ul aria-label="Expenses" className="flex flex-col divide-y divide-border">
             {expenses.data.map((e) => (
