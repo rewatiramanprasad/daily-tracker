@@ -12,6 +12,8 @@ export function profile(overrides: Partial<Schemas["ProfileOut"]> = {}): Schemas
     currency: "INR",
     upi_id: null,
     upi_mobile: null,
+    remind_water: false,
+    remind_meals: false,
     ...overrides,
   };
 }
