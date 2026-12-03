@@ -151,6 +151,16 @@
       transform: translateY(10px);
     }
   }
+  @keyframes confetti {
+    from {
+      transform: translate3d(0, -20px, 0) rotate(0);
+      opacity: 1;
+    }
+    to {
+      transform: translate3d(var(--drift), 100vh, 0) rotate(var(--spin));
+      opacity: 0.9;
+    }
+  }
   @keyframes pop {
     from {
       transform: scale(0.6);

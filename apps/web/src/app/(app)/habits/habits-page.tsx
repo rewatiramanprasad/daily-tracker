@@ -13,6 +13,7 @@ import {
   useRemoveHabit,
   useSetHabitCount,
 } from "@/lib/queries";
+import { useHabitCheer } from "@/lib/use-goal-celebration";
 import { useToday } from "@/lib/use-today";
 
 /** One-tap starters. Water is the reason this page exists. */
@@ -35,6 +36,7 @@ function Habits({ today }: { today: string }) {
   const habits = useHabits(today);
   const setCount = useSetHabitCount(today);
   const remove = useRemoveHabit();
+  const cheer = useHabitCheer();
   const create = useCreateHabit();
 
   if (habits.isPending) return <Skeleton />;
@@ -62,7 +64,10 @@ function Habits({ today }: { today: string }) {
               <SwipeRow key={h.id} onDelete={() => remove(h)}>
                 <HabitRow
                   habit={h}
-                  onCount={(count) => setCount.mutate({ habitId: h.id, count })}
+                  onCount={(count) => {
+                    setCount.mutate({ habitId: h.id, count });
+                    cheer(h, count);
+                  }}
                   onDelete={() => remove(h)}
                 />
               </SwipeRow>

@@ -132,4 +132,27 @@ describe("Habits page", () => {
     await user.click(await screen.findByRole("button", { name: /delete gym/i }));
     await waitFor(() => expect(calls.deleted).toEqual(["h-gym"]));
   });
+
+  it("celebrates reaching a goal, and a streak milestone", async () => {
+    mockApi([habit({ count: 7, streak: 6 }), GYM]);
+    const { user } = renderWithProviders(<HabitsPage today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /add one water/i }));
+    expect(await screen.findByText(/water goal reached/i)).toBeInTheDocument();
+    expect(screen.getByText(/7-day streak!/i)).toBeInTheDocument();
+  });
+
+  it("does not celebrate a step that doesn't reach the goal", async () => {
+    mockApi([habit({ count: 5 }), GYM]);
+    const { user } = renderWithProviders(<HabitsPage today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /add one water/i }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/goal reached/i)).not.toBeInTheDocument();
+  });
+
+  it("celebrates ticking off a once-a-day habit", async () => {
+    mockApi();
+    const { user } = renderWithProviders(<HabitsPage today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /mark gym done/i }));
+    expect(await screen.findByText(/gym done/i)).toBeInTheDocument();
+  });
 });

@@ -29,6 +29,8 @@ import {
   useToggleFavorite,
   useToggleFridge,
 } from "@/lib/queries";
+import { useCelebrate } from "@/components/toast";
+import { useGoalCelebration } from "@/lib/use-goal-celebration";
 import { useToday } from "@/lib/use-today";
 
 /** Waits for the browser's date (see useToday), then renders the page. */
@@ -40,6 +42,12 @@ export function ProteinTracker({ date: override }: { date?: string }) {
 
 function Tracker({ date }: { date: string }) {
   const day = useProteinDay(date);
+  const celebrate = useCelebrate();
+  useGoalCelebration(
+    day.data ? Number(day.data.consumed_g) : undefined,
+    day.data?.target_g,
+    () => celebrate("Protein goal reached! Great job", "💪"),
+  );
   const remove = useRemoveFoodLog(date);
   const favorites = useFavorites();
   const fridge = useFridge();

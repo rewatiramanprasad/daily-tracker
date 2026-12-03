@@ -6,7 +6,12 @@ import { HabitRow } from "@/components/habit-row";
 import { OutfitCard } from "@/components/outfit-card";
 import { PageHero } from "@/components/page-hero";
 import { ProteinProgress } from "@/components/protein-progress";
-import { HabitIcon, ProteinIcon, WalletIcon, ChartIcon } from "@/components/icons";
+import {
+  HabitIcon,
+  ProteinIcon,
+  WalletIcon,
+  ChartIcon,
+} from "@/components/icons";
 import { Card, CardHeader, ErrorMessage } from "@/components/ui";
 import { Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
@@ -21,11 +26,13 @@ import {
   useProteinDay,
   useSetHabitCount,
 } from "@/lib/queries";
+import { useHabitCheer } from "@/lib/use-goal-celebration";
 import { useToday } from "@/lib/use-today";
 
 const linkClass = "text-sm font-medium text-primary hover:underline";
 /** Card-header links: a full 44 px tap area on phones. */
-const actionClass = "-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary hover:underline";
+const actionClass =
+  "-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary hover:underline";
 
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function TodayDashboard({ today: override }: { today?: string }) {
@@ -43,7 +50,10 @@ function Dashboard({ today }: { today: string }) {
   const budgets = useBudgetStatus(year, month);
 
   const name = profile.data?.display_name;
-  const todayTotal = (spentToday.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
+  const todayTotal = (spentToday.data ?? []).reduce(
+    (sum, e) => sum + Number(e.amount),
+    0,
+  );
   const next =
     profile.data && protein.data && spentToday.data
       ? nextAction({
@@ -99,7 +109,9 @@ function Dashboard({ today }: { today: string }) {
               ) : spentToday.data?.length ? (
                 formatMoney(todayTotal)
               ) : (
-                <span className="text-base font-medium text-muted-foreground">Nothing spent yet</span>
+                <span className="text-base font-medium text-muted-foreground">
+                  Nothing spent yet
+                </span>
               )}
             </dd>
           </div>
@@ -113,7 +125,11 @@ function Dashboard({ today }: { today: string }) {
         <ErrorMessage error={spentToday.error ?? thisMonth.error} />
       </Card>
       <Card>
-        <CardHeader title="Budgets this month" icon={<ChartIcon />} tone="money" />
+        <CardHeader
+          title="Budgets this month"
+          icon={<ChartIcon />}
+          tone="money"
+        />
         {budgets.isPending ? (
           <Skeleton />
         ) : budgets.isError ? (
@@ -177,7 +193,11 @@ function Glance({
           label: "Protein",
           emoji: "🥗",
           ring: { value: eaten, max: target ?? 0 },
-          value: protein ? (target === null ? "–" : `${eaten} / ${target} g`) : "…",
+          value: protein
+            ? target === null
+              ? "–"
+              : `${eaten} / ${target} g`
+            : "…",
         },
         {
           label: "Water",
@@ -197,7 +217,11 @@ function Glance({
           label: "Habits",
           emoji: "🔥",
           ring: { value: done, max: habits?.length ?? 0 },
-          value: !habits ? "…" : habits.length ? `${done} / ${habits.length}` : "–",
+          value: !habits
+            ? "…"
+            : habits.length
+              ? `${done} / ${habits.length}`
+              : "–",
         },
       ]}
     >
@@ -223,6 +247,7 @@ function Glance({
 function HabitsCard({ today }: { today: string }) {
   const habits = useHabits(today);
   const setCount = useSetHabitCount(today);
+  const cheer = useHabitCheer();
   return (
     <Card>
       <section aria-labelledby="today-habits-title">
@@ -254,7 +279,10 @@ function HabitsCard({ today }: { today: string }) {
               <HabitRow
                 key={h.id}
                 habit={h}
-                onCount={(count) => setCount.mutate({ habitId: h.id, count })}
+                onCount={(count) => {
+                  setCount.mutate({ habitId: h.id, count });
+                  cheer(h, count);
+                }}
               />
             ))}
           </div>

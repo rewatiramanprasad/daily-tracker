@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 type Toast = {
   id: number;
@@ -9,13 +16,24 @@ type Toast = {
   action?: { label: string; onClick: () => void };
 };
 
-type Pending = { restore: () => void; commit: () => void; timer: ReturnType<typeof setTimeout> };
+type Pending = {
+  restore: () => void;
+  commit: () => void;
+  timer: ReturnType<typeof setTimeout>;
+};
 
 type ToastApi = {
   /** A short message above the tab bar (no action), e.g. a celebration. */
   notify: (message: string, emoji?: string) => void;
+  /** A cheer for a goal reached: the message plus a short confetti burst. */
+  celebrate: (message: string, emoji?: string) => void;
   /** Hide now; really delete after a few seconds unless the user taps Undo. */
-  undo: (opts: { message: string; hide: () => void; restore: () => void; commit: () => void }) => void;
+  undo: (opts: {
+    message: string;
+    hide: () => void;
+    restore: () => void;
+    commit: () => void;
+  }) => void;
 };
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -30,6 +48,7 @@ export function ToastProvider({
   notifyMs?: number;
 }) {
   const [toast, setToast] = useState<Toast | null>(null);
+  const [burst, setBurst] = useState(0);
   const pending = useRef<Pending | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextId = useRef(1);
@@ -47,7 +66,10 @@ export function ToastProvider({
     if (hideTimer.current) clearTimeout(hideTimer.current);
     const id = nextId.current++;
     setToast({ ...t, id });
-    hideTimer.current = setTimeout(() => setToast((cur) => (cur?.id === id ? null : cur)), ms);
+    hideTimer.current = setTimeout(
+      () => setToast((cur) => (cur?.id === id ? null : cur)),
+      ms,
+    );
   }, []);
 
   const undo = useCallback<ToastApi["undo"]>(
@@ -82,6 +104,14 @@ export function ToastProvider({
     [showFor, notifyMs],
   );
 
+  const celebrate = useCallback<ToastApi["celebrate"]>(
+    (message, emoji = "🎉") => {
+      showFor({ message, emoji }, notifyMs);
+      setBurst((b) => b + 1);
+    },
+    [showFor, notifyMs],
+  );
+
   // Don't lose a delete when the tab closes or the app unmounts.
   useEffect(() => {
     window.addEventListener("pagehide", flush);
@@ -92,8 +122,9 @@ export function ToastProvider({
   }, [flush]);
 
   return (
-    <ToastContext value={{ undo, notify }}>
+    <ToastContext value={{ undo, notify, celebrate }}>
       {children}
+      {burst > 0 && <Confetti key={burst} />}
       {/* Always mounted so screen readers announce new messages. Sits above the phone tab bar. */}
       <div
         aria-live="polite"
@@ -136,3 +167,60 @@ function useToastApi(): ToastApi {
 
 export const useUndo = () => useToastApi().undo;
 export const useNotify = () => useToastApi().notify;
+export const useCelebrate = () => useToastApi().celebrate;
+
+const COLOURS = [
+  "#10b981",
+  "#0ea5e9",
+  "#8b5cf6",
+  "#f97316",
+  "#facc15",
+  "#f43f5e",
+];
+
+/** 36 paper bits falling from the top. Decorative; hidden when reduced motion is on. */
+function Confetti() {
+  const [pieces] = useState(() =>
+    Array.from({ length: 36 }, (_, i) => ({
+      left: Math.random() * 100,
+      delay: Math.random() * 250,
+      duration: 1100 + Math.random() * 900,
+      drift: (Math.random() - 0.5) * 160,
+      spin: (Math.random() - 0.5) * 1080,
+      colour: COLOURS[i % COLOURS.length],
+      round: i % 3 === 0,
+    })),
+  );
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDone(true), 2400);
+    return () => clearTimeout(t);
+  }, []);
+  if (done) return null;
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 z-[70] overflow-hidden motion-reduce:hidden"
+    >
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          className={
+            p.round
+              ? "absolute top-0 size-2.5 rounded-full"
+              : "absolute top-0 h-3.5 w-2 rounded-[2px]"
+          }
+          style={
+            {
+              left: `${p.left}%`,
+              background: p.colour,
+              animation: `confetti ${p.duration}ms cubic-bezier(0.2, 0.6, 0.4, 1) ${p.delay}ms both`,
+              "--drift": `${p.drift}px`,
+              "--spin": `${p.spin}deg`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
