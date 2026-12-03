@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4">
-          <Link href="/today" className="flex items-center gap-2 font-bold md:hidden">
+          <Link href="/today" className="flex min-h-11 items-center gap-2 font-display font-extrabold md:hidden">
             <Logo size={28} decorative />
             Daily Tracker
           </Link>
@@ -108,10 +108,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
+          {/* Desktop only: on phones, Log out lives under More. */}
           {user && (
-            <Button variant="ghost" className="hidden md:inline-flex" onClick={logOut}>
-              Log out
-            </Button>
+            <div className="hidden md:block">
+              <Button variant="ghost" onClick={logOut}>
+                Log out
+              </Button>
+            </div>
           )}
         </div>
       </header>
@@ -140,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-haspopup="dialog"
               onClick={() => toggle("add")}
               className={cx(
-                "flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition",
+                "-mt-6 flex size-14 items-center justify-center rounded-full bg-linear-to-br from-hero-from to-hero-to text-hero-foreground shadow-lg shadow-hero-from/30 ring-4 ring-background transition active:scale-95",
                 sheet === "add" && "rotate-45",
               )}
             >

@@ -102,7 +102,7 @@ function Share({ today }: { today: string }) {
         ) : (
           <section aria-labelledby="statement-title" className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 id="statement-title" className="font-semibold">
+              <h2 id="statement-title" className="font-bold">
                 {statement.data.friend.name}
               </h2>
               <span className="text-sm text-muted-foreground">{label}</span>

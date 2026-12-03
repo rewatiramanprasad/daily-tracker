@@ -44,6 +44,8 @@ describe("ExpenseTracker", () => {
     expect(items[0]).toHaveTextContent("₹150.00");
     expect(items[1]).toHaveTextContent("Travel › Metro");
     expect(items[1]).toHaveTextContent("Cash");
+    expect(items[0]).toHaveTextContent("Today · UPI");
+    expect(items[1]).toHaveTextContent("Yesterday · Cash");
 
     expect(screen.getByText("₹190.00")).toBeInTheDocument();
     expect(ranges).toContain("2026-11-01..2026-11-30");

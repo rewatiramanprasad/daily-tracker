@@ -4,8 +4,11 @@ import Link from "next/link";
 import { BudgetList } from "@/components/budget-list";
 import { HabitRow } from "@/components/habit-row";
 import { OutfitCard } from "@/components/outfit-card";
+import { PageHero } from "@/components/page-hero";
 import { ProteinProgress } from "@/components/protein-progress";
-import { Card, ErrorMessage } from "@/components/ui";
+import { HabitIcon, ProteinIcon, WalletIcon, ChartIcon } from "@/components/icons";
+import { Card, CardHeader, ErrorMessage } from "@/components/ui";
+import type { Schemas } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
 import { nextAction } from "@/lib/next-action";
 import {
@@ -20,6 +23,8 @@ import {
 import { useToday } from "@/lib/use-today";
 
 const linkClass = "text-sm font-medium text-primary hover:underline";
+/** Card-header links: a full 44 px tap area on phones. */
+const actionClass = "-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary hover:underline";
 
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function TodayDashboard({ today: override }: { today?: string }) {
@@ -50,34 +55,20 @@ function Dashboard({ today }: { today: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">{name ? `Hi, ${name}` : "Hi!"}</h1>
-
-      {next && (
-        <Link
-          href={next.href}
-          className="flex min-h-16 items-center justify-between gap-4 rounded-xl bg-primary px-5 py-3 text-primary-foreground shadow-sm hover:bg-primary/90"
-        >
-          <span className="flex flex-col">
-            <span className="text-lg font-semibold">{next.label}</span>
-            <span className="text-sm opacity-90">{next.hint}</span>
-          </span>
-          <span aria-hidden className="text-2xl">
-            →
-          </span>
-        </Link>
-      )}
+      <Glance today={today} name={name} protein={protein.data} next={next} />
 
       <HabitsCard today={today} />
 
-      <OutfitCard today={today} />
-
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Protein today</h2>
-          <Link href="/protein" className={linkClass}>
-            Log food
-          </Link>
-        </div>
+        <CardHeader
+          title="Protein today"
+          icon={<ProteinIcon />}
+          action={
+            <Link href="/protein" className={actionClass}>
+              Log food
+            </Link>
+          }
+        />
         {protein.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : protein.isError ? (
@@ -88,16 +79,20 @@ function Dashboard({ today }: { today: string }) {
       </Card>
 
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Spending</h2>
-          <Link href="/expenses" className={linkClass}>
-            Add expense
-          </Link>
-        </div>
+        <CardHeader
+          title="Spending"
+          icon={<WalletIcon />}
+          tone="money"
+          action={
+            <Link href="/expenses" className={actionClass}>
+              Add expense
+            </Link>
+          }
+        />
         <dl className="grid grid-cols-2 gap-4">
           <div>
             <dt className="text-sm text-muted-foreground">Today</dt>
-            <dd className="text-2xl font-bold">
+            <dd className="font-display text-2xl font-extrabold">
               {spentToday.isPending ? (
                 "…"
               ) : spentToday.data?.length ? (
@@ -109,7 +104,7 @@ function Dashboard({ today }: { today: string }) {
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">This month</dt>
-            <dd className="text-2xl font-bold">
+            <dd className="font-display text-2xl font-extrabold">
               {thisMonth.data ? formatMoney(thisMonth.data.total) : "…"}
             </dd>
           </div>
@@ -117,7 +112,7 @@ function Dashboard({ today }: { today: string }) {
         <ErrorMessage error={spentToday.error ?? thisMonth.error} />
       </Card>
       <Card>
-        <h2 className="mb-3 font-semibold">Budgets this month</h2>
+        <CardHeader title="Budgets this month" icon={<ChartIcon />} tone="money" />
         {budgets.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : budgets.isError ? (
@@ -133,7 +128,93 @@ function Dashboard({ today }: { today: string }) {
           <BudgetList budgets={budgets.data} />
         )}
       </Card>
+
+      <OutfitCard today={today} />
     </div>
+  );
+}
+
+function longDate(day: string) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+}
+
+/** The gradient header: greeting, date, three rings and the one next step. */
+function Glance({
+  today,
+  name,
+  protein,
+  next,
+}: {
+  today: string;
+  name: string | null | undefined;
+  protein: Schemas["ProteinDay"] | undefined;
+  next: ReturnType<typeof nextAction> | null;
+}) {
+  const habits = useHabits(today).data;
+  const water = habits?.find((h) => h.name.toLowerCase() === "water");
+  const target = protein?.target_g ?? null;
+  const eaten = Math.round(Number(protein?.consumed_g ?? 0));
+  const done = habits?.filter((h) => h.done).length ?? 0;
+
+  return (
+    <PageHero
+      eyebrow={longDate(today)}
+      title={
+        <>
+          {name ? `Hi, ${name}` : "Hi!"}
+          <span aria-hidden> 👋</span>
+        </>
+      }
+      statsLabel="Today at a glance"
+      stats={[
+        {
+          label: "Protein",
+          emoji: "🥗",
+          ring: { value: eaten, max: target ?? 0 },
+          value: protein ? (target === null ? "–" : `${eaten} / ${target} g`) : "…",
+        },
+        {
+          label: "Water",
+          emoji: "💧",
+          ring: { value: water?.count ?? 0, max: water?.target ?? 0 },
+          value: !habits ? (
+            "…"
+          ) : water ? (
+            `${water.count} / ${water.target}`
+          ) : (
+            <Link href="/habits" className="underline underline-offset-2">
+              Add water
+            </Link>
+          ),
+        },
+        {
+          label: "Habits",
+          emoji: "🔥",
+          ring: { value: done, max: habits?.length ?? 0 },
+          value: !habits ? "…" : habits.length ? `${done} / ${habits.length}` : "–",
+        },
+      ]}
+    >
+      {next && (
+        <Link
+          href={next.href}
+          className="flex min-h-14 items-center justify-between gap-4 rounded-2xl bg-white px-4 py-2.5 text-emerald-900 shadow-sm transition hover:bg-white/90 active:scale-[0.99]"
+        >
+          <span className="flex flex-col">
+            <span className="font-display font-bold">{next.label}</span>
+            <span className="text-sm text-emerald-800">{next.hint}</span>
+          </span>
+          <span aria-hidden className="text-xl">
+            →
+          </span>
+        </Link>
+      )}
+    </PageHero>
   );
 }
 
@@ -144,14 +225,17 @@ function HabitsCard({ today }: { today: string }) {
   return (
     <Card>
       <section aria-labelledby="today-habits-title">
-        <div className="flex items-center justify-between">
-          <h2 id="today-habits-title" className="font-semibold">
-            Habits
-          </h2>
-          <Link href="/habits" className={linkClass}>
-            All habits
-          </Link>
-        </div>
+        <CardHeader
+          id="today-habits-title"
+          title="Habits"
+          icon={<HabitIcon />}
+          tone="habit"
+          action={
+            <Link href="/habits" className={actionClass}>
+              All habits
+            </Link>
+          }
+        />
         {habits.isPending ? (
           <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
         ) : habits.isError ? (

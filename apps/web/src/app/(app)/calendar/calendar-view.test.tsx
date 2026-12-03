@@ -57,9 +57,9 @@ describe("CalendarView: month", () => {
     renderWithProviders(<CalendarView today={TODAY} />);
     await dataLoaded();
     expect(cell(/^10 November/)).toHaveAccessibleName(
-      "10 November: protein goal met, 72 g; spent ₹150.50",
+      "10 November: protein goal met, 72\u00a0g; spent ₹150.50",
     );
-    expect(cell(/^11 November/)).toHaveAccessibleName("11 November: 30 g of 70 g protein");
+    expect(cell(/^11 November/)).toHaveAccessibleName("11 November: 30\u00a0g of 70\u00a0g protein");
     expect(cell(/^12 November/)).toHaveAccessibleName("12 November: protein not logged; spent ₹40.00");
     expect(cell(/^15 November/)).toHaveAccessibleName("15 November: protein not logged");
   });

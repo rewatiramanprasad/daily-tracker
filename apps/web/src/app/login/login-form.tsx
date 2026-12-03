@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button, ErrorMessage, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
@@ -58,14 +58,10 @@ export function LoginForm() {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <Field
-        label="Password"
-        type="password"
+      <PasswordField
         autoComplete={isLogin ? "current-password" : "new-password"}
-        required
-        minLength={6}
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={setPassword}
       />
       <ErrorMessage error={error} />
       <Button type="submit" disabled={pending}>
@@ -82,5 +78,48 @@ export function LoginForm() {
         {isLogin ? "New here? Create an account" : "Already have an account? Log in"}
       </Button>
     </form>
+  );
+}
+
+/** Password input with a Show/Hide button (helps on phone keyboards). */
+function PasswordField({
+  autoComplete,
+  value,
+  onChange,
+}: {
+  autoComplete: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        Password
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          required
+          minLength={6}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-h-11 w-full rounded-xl border border-border-strong bg-card py-2 pr-20 pl-3 text-base focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:outline-none sm:text-sm"
+        />
+        <button
+          type="button"
+          aria-label="Show password"
+          aria-pressed={visible}
+          aria-controls={id}
+          onClick={() => setVisible((v) => !v)}
+          className="absolute inset-y-1 right-1 min-w-16 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary-soft"
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+    </div>
   );
 }

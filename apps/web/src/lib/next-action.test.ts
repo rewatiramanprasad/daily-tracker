@@ -21,7 +21,7 @@ describe("nextAction", () => {
   it("nudges towards the protein goal with the grams left", () => {
     expect(nextAction({ ...base, remainingG: 23.5 })).toMatchObject({
       label: "Log food",
-      hint: "23.5 g protein to go today",
+      hint: "23.5\u00a0g protein to go today",
       href: "/protein",
     });
   });

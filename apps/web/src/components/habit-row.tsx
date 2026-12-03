@@ -18,6 +18,7 @@ export function HabitRow({
 }) {
   const label = `${habit.emoji ? `${habit.emoji} ` : ""}${habit.name}`;
   const counted = habit.target > 1;
+  const isWater = habit.name.toLowerCase() === "water";
   const percent = Math.min(100, Math.round((habit.count / habit.target) * 100));
 
   return (
@@ -25,24 +26,30 @@ export function HabitRow({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{label}</p>
-          <p className="text-sm text-muted-foreground">
-            <span>
+          {/* Each part stays on one line; wrapping happens only between parts. */}
+          <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
+            <span className="whitespace-nowrap">
               {counted
                 ? `${habit.count} / ${habit.target}${habit.unit ? ` ${habit.unit}` : ""}`
                 : habit.done
                   ? "Done today ✓"
                   : "Not yet today"}
             </span>
-            {" · "}
+            <span aria-hidden>·</span>
             {habit.streak > 0 ? (
-              <span className="font-medium text-foreground">
+              <span className="font-semibold whitespace-nowrap text-habit">
                 <span aria-hidden>🔥 </span>
                 {habit.streak}-day streak
               </span>
             ) : (
-              "No streak yet"
+              <span className="whitespace-nowrap">No streak yet</span>
             )}
-            {habit.best_streak > 1 && ` · best ${habit.best_streak}`}
+            {habit.best_streak > 1 && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="whitespace-nowrap">best {habit.best_streak}</span>
+              </>
+            )}
           </p>
         </div>
 
@@ -105,7 +112,10 @@ export function HabitRow({
           aria-valuenow={Math.min(habit.count, habit.target)}
         >
           <div
-            className={cx("h-full rounded-full", habit.done ? "bg-success" : "bg-primary")}
+            className={cx(
+              "h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none",
+              habit.done ? "bg-success" : isWater ? "bg-water" : "bg-primary",
+            )}
             style={{ width: `${percent}%` }}
           />
         </div>

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { HabitRow } from "@/components/habit-row";
-import { Button, Card, ErrorMessage, Field } from "@/components/ui";
+import { HabitIcon, PlusIcon } from "@/components/icons";
+import { Button, Card, CardHeader, ErrorMessage, Field } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { useCreateHabit, useDeleteHabit, useHabits, useSetHabitCount } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
@@ -38,7 +39,7 @@ function Habits({ today }: { today: string }) {
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <h2 className="mb-1 font-semibold">Today</h2>
+        <CardHeader title="Today" icon={<HabitIcon />} tone="habit" className="mb-1" />
         {habits.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No habits yet. Start with water below, or add your own.
@@ -60,7 +61,7 @@ function Habits({ today }: { today: string }) {
 
       {starters.length > 0 && (
         <Card>
-          <h2 className="mb-3 font-semibold">Quick start</h2>
+          <CardHeader title="Quick start" icon="⚡" tone="water" />
           <ul className="flex flex-wrap gap-2">
             {starters.map((s) => (
               <li key={s.name}>
@@ -114,7 +115,7 @@ function AddHabitForm() {
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">Add a habit</h2>
+      <CardHeader title="Add a habit" icon={<PlusIcon />} tone="habit" />
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1.5fr]">
         <Field
           label="Habit"

@@ -97,7 +97,7 @@ describe("TodayDashboard", () => {
   it("leads with one next action that fits the day", async () => {
     mockApi();
     renderWithProviders(<TodayDashboard today={TODAY} />);
-    const next = await screen.findByRole("link", { name: /^log food.*52 g protein to go/i });
+    const next = await screen.findByRole("link", { name: /^log food.*52\sg protein to go/i });
     expect(next).toHaveAttribute("href", "/protein");
   });
 
@@ -161,6 +161,38 @@ describe("TodayDashboard", () => {
     renderWithProviders(<TodayDashboard today={TODAY} />);
     const card = await screen.findByRole("region", { name: /habits/i });
     expect(await within(card).findByRole("link", { name: /track water/i })).toHaveAttribute(
+      "href",
+      "/habits",
+    );
+  });
+
+  it("sums up the day at a glance: date, protein, water and habits", async () => {
+    mockApi("Raman", {
+      habits: [
+        {
+          id: "h-water", name: "Water", emoji: "💧", target: 8, unit: "glasses",
+          date: TODAY, count: 3, done: false, streak: 2, best_streak: 5,
+        },
+        {
+          id: "h-walk", name: "Walk", emoji: "🚶", target: 1, unit: null,
+          date: TODAY, count: 1, done: true, streak: 4, best_streak: 4,
+        },
+      ],
+    });
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const glance = await screen.findByRole("region", { name: /hi, raman/i });
+    expect(glance).toHaveTextContent("Monday, 30 November");
+    const stats = within(glance).getByRole("list", { name: /today at a glance/i });
+    await waitFor(() => expect(stats).toHaveTextContent(/18\s*\/\s*70 g\s*Protein/));
+    expect(stats).toHaveTextContent(/3\s*\/\s*8\s*Water/);
+    expect(stats).toHaveTextContent(/1\s*\/\s*2\s*Habits/);
+  });
+
+  it("offers to start tracking water in the glance when there is no water habit", async () => {
+    mockApi();
+    renderWithProviders(<TodayDashboard today={TODAY} />);
+    const stats = await screen.findByRole("list", { name: /today at a glance/i });
+    expect(await within(stats).findByRole("link", { name: /add water/i })).toHaveAttribute(
       "href",
       "/habits",
     );

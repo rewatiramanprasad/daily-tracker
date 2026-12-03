@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Logo } from "@/components/logo";
 import { PayCard } from "./pay-card";
 
 // Public: friends open this from WhatsApp without an account. Not indexed by search engines.
@@ -14,7 +15,9 @@ export default function PayPage() {
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <PayCard />
       </Suspense>
-      <p className="text-center text-xs text-muted-foreground">Sent with Daily Tracker</p>
+      <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+        <Logo size={16} decorative /> Sent with Daily Tracker
+      </p>
     </main>
   );
 }
