@@ -155,6 +155,33 @@ function Tracker({ today }: { today: string }) {
   );
 }
 
+/** Every category you can pick: subcategories, plus "Other <top>" for each top category. */
+function leafCategories(tree: Schemas["CategoryOut"][]) {
+  return tree.flatMap((top) => [
+    ...(top.children ?? []).map((c) => ({ id: c.id, name: c.name })),
+    { id: top.id, name: top.children?.length ? `Other ${top.name.toLowerCase()}` : top.name },
+  ]);
+}
+
+/** Up to `n` categories, most used this month first, then the rest in their usual order. */
+function topCategories(
+  leaves: { id: string; name: string }[],
+  expenses: Schemas["ExpenseOut"][],
+  n = 6,
+) {
+  const uses = new Map<string, number>();
+  for (const e of expenses)
+    uses.set(e.category_id, (uses.get(e.category_id) ?? 0) + 1);
+  return leaves
+    .map((c, order) => ({ ...c, order, uses: uses.get(c.id) ?? 0 }))
+    .sort((a, b) => b.uses - a.uses || a.order - b.order)
+    .slice(0, n);
+}
+
+const chip =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-card px-4 text-sm font-semibold transition select-none has-[:checked]:border-money has-[:checked]:bg-money-soft has-[:checked]:text-money-soft-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-money/40 active:scale-[0.97]";
+
+/** Amount first, your usual categories as chips, today's date by default: 3 taps for most expenses. */
 function AddExpenseForm({
   today,
   categories,
@@ -163,15 +190,25 @@ function AddExpenseForm({
   categories: Schemas["CategoryOut"][];
 }) {
   const add = useAddExpense();
+  const { from, to } = monthRange(
+    ...(today.split("-").map(Number).slice(0, 2) as [number, number]),
+  );
+  const thisMonth = useExpenses(from, to);
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
   const [spentOn, setSpentOn] = useState(today);
+  const [pickDate, setPickDate] = useState(false);
   const [mode, setMode] = useState<Schemas["PaymentMode"]>("upi");
   const [note, setNote] = useState("");
   const [split, setSplit] = useState<SplitState>(NO_SPLIT);
 
-  const selected =
-    categoryId || categories[0]?.children?.[0]?.id || categories[0]?.id || "";
+  const leaves = useMemo(() => leafCategories(categories), [categories]);
+  const chips = useMemo(
+    () => topCategories(leaves, thisMonth.data ?? []),
+    [leaves, thisMonth.data],
+  );
+  const selected = categoryId || chips[0]?.id || "";
+  const name = useId();
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -197,70 +234,132 @@ function AddExpenseForm({
   return (
     <Card>
       <CardHeader title="Add expense" icon={<PlusIcon />} tone="money" />
-      <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          label="Category"
-          value={selected}
-          onChange={(e) => setCategoryId(e.target.value)}
-          disabled={!categories.length}
-        >
-          {categories.map((top) => (
-            <optgroup key={top.id} label={top.name}>
-              {(top.children ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium">Amount (₹)</span>
+          <span className="flex items-center gap-2 rounded-2xl border border-border-strong bg-card px-4 focus-within:border-money focus-within:ring-2 focus-within:ring-money/25">
+            <span
+              aria-hidden
+              className="font-display text-3xl font-extrabold text-muted-foreground"
+            >
+              ₹
+            </span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0.01"
+              step="0.01"
+              required
+              placeholder="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="min-h-16 w-full bg-transparent font-display text-3xl font-extrabold outline-none placeholder:text-muted-foreground/50"
+            />
+          </span>
+        </label>
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Category</legend>
+          <div
+            role="radiogroup"
+            aria-label="Category"
+            className="flex flex-wrap gap-2"
+          >
+            {chips.map((c) => (
+              <label key={c.id} className={chip}>
+                <input
+                  type="radio"
+                  name={`${name}-category`}
+                  value={c.id}
+                  checked={selected === c.id}
+                  onChange={() => setCategoryId(c.id)}
+                  className="sr-only"
+                />
+                {c.name}
+              </label>
+            ))}
+          </div>
+          <div className="mt-2">
+            <SelectField
+              label="All categories"
+              value={selected}
+              onChange={(e) => setCategoryId(e.target.value)}
+              disabled={!categories.length}
+            >
+              {categories.map((top) => (
+                <optgroup key={top.id} label={top.name}>
+                  {(top.children ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value={top.id}>Other {top.name.toLowerCase()}</option>
+                </optgroup>
               ))}
-              <option value={top.id}>Other {top.name.toLowerCase()}</option>
-            </optgroup>
-          ))}
-        </SelectField>
-        <Field
-          label="Amount (₹)"
-          type="number"
-          inputMode="decimal"
-          min="0.01"
-          step="0.01"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-        <Field
-          label="Date"
-          type="date"
-          required
-          max={today}
-          value={spentOn}
-          onChange={(e) => setSpentOn(e.target.value)}
-        />
-        <SelectField
-          label="Paid by"
-          value={mode}
-          onChange={(e) => setMode(e.target.value as Schemas["PaymentMode"])}
-        >
-          {Object.entries(PAYMENT_MODES).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        <div className="sm:col-span-2">
+            </SelectField>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Paid by</legend>
+          <div
+            role="radiogroup"
+            aria-label="Paid by"
+            className="flex flex-wrap gap-2"
+          >
+            {Object.entries(PAYMENT_MODES).map(([value, label]) => (
+              <label key={value} className={chip}>
+                <input
+                  type="radio"
+                  name={`${name}-mode`}
+                  value={value}
+                  checked={mode === value}
+                  onChange={() => setMode(value as Schemas["PaymentMode"])}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {pickDate ? (
           <Field
-            label="Note (optional)"
-            maxLength={255}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
+            label="Date"
+            type="date"
+            required
+            max={today}
+            value={spentOn}
+            onChange={(e) => setSpentOn(e.target.value)}
           />
-        </div>
-        <div className="sm:col-span-2">
-          <SplitSection amount={amount} split={split} onChange={setSplit} />
-        </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPickDate(true)}
+            aria-label={`${friendlyDate(spentOn, today)}, change date`}
+            className="flex min-h-11 w-fit items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted"
+          >
+            <span aria-hidden>📅</span>
+            {friendlyDate(spentOn, today)}
+            <span className="font-medium text-muted-foreground">· change</span>
+          </button>
+        )}
+
+        <Field
+          label="Note (optional)"
+          maxLength={255}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <SplitSection amount={amount} split={split} onChange={setSplit} />
         <ErrorMessage error={add.error} />
-        <div className="sm:col-span-2">
-          <Button type="submit" disabled={!selected || add.isPending}>
-            Add expense
-          </Button>
-        </div>
+        <Button
+          type="submit"
+          disabled={!selected || add.isPending}
+          className="min-h-12 text-base"
+        >
+          Add expense
+        </Button>
       </form>
     </Card>
   );
