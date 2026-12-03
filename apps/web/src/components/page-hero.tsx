@@ -45,7 +45,7 @@ export function PageHero({
     <section
       aria-labelledby="page-hero-title"
       className={cx(
-        "relative overflow-hidden rounded-3xl bg-linear-to-br p-5 text-hero-foreground shadow-lg sm:p-6",
+        "relative animate-rise overflow-hidden rounded-3xl bg-linear-to-br p-5 text-hero-foreground shadow-lg motion-reduce:animate-none sm:p-6",
         GRADIENT[tone],
       )}
     >

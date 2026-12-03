@@ -35,7 +35,7 @@ export function ProteinProgress({ day }: { day: Schemas["ProteinDay"] }) {
         aria-valuenow={Math.min(day.target_g, Math.round(consumed))}
         className="h-3 overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
       </div>
       {/* The arithmetic spelled out, so the numbers don't depend on reading the bar. */}
       <ul aria-label="Protein maths" className="grid grid-cols-3 gap-2 text-center">
