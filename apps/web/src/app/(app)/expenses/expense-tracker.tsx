@@ -12,7 +12,7 @@ import {
   categoryLabels,
   useAddExpense,
   useCategories,
-  useDeleteExpense,
+  useRemoveExpense,
   useExpenses,
   useFriends,
 } from "@/lib/queries";
@@ -33,7 +33,7 @@ function Tracker({ today }: { today: string }) {
 
   const categories = useCategories();
   const expenses = useExpenses(from, to);
-  const remove = useDeleteExpense();
+  const remove = useRemoveExpense();
   const labels = useMemo(() => categoryLabels(categories.data ?? []), [categories.data]);
   const total = (expenses.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
 
@@ -101,8 +101,7 @@ function Tracker({ today }: { today: string }) {
                   <Button
                     variant="danger"
                     aria-label={`Delete ${formatMoney(e.amount)} expense`}
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate(e.id)}
+                    onClick={() => remove(e)}
                   >
                     ✕
                   </Button>
@@ -111,7 +110,6 @@ function Tracker({ today }: { today: string }) {
             ))}
           </ul>
         )}
-        <ErrorMessage error={remove.error} />
       </Card>
     </div>
   );

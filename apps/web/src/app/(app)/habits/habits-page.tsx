@@ -6,7 +6,7 @@ import { HabitIcon, PlusIcon } from "@/components/icons";
 import { Button, Card, CardHeader, ErrorMessage, Field } from "@/components/ui";
 import { EmptyState, Skeleton } from "@/components/states";
 import type { Schemas } from "@/lib/api/client";
-import { useCreateHabit, useDeleteHabit, useHabits, useSetHabitCount } from "@/lib/queries";
+import { useCreateHabit, useHabits, useRemoveHabit, useSetHabitCount } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
 /** One-tap starters. Water is the reason this page exists. */
@@ -28,7 +28,7 @@ export function HabitsPage({ today: override }: { today?: string }) {
 function Habits({ today }: { today: string }) {
   const habits = useHabits(today);
   const setCount = useSetHabitCount(today);
-  const remove = useDeleteHabit();
+  const remove = useRemoveHabit();
   const create = useCreateHabit();
 
   if (habits.isPending) return <Skeleton />;
@@ -52,12 +52,12 @@ function Habits({ today }: { today: string }) {
                 key={h.id}
                 habit={h}
                 onCount={(count) => setCount.mutate({ habitId: h.id, count })}
-                onDelete={() => remove.mutate(h.id)}
+                onDelete={() => remove(h)}
               />
             ))}
           </div>
         )}
-        <ErrorMessage error={setCount.error ?? remove.error} />
+        <ErrorMessage error={setCount.error} />
       </Card>
 
       {starters.length > 0 && (

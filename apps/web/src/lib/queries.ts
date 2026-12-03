@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Schemas, unwrap } from "@/lib/api/client";
 import { useApi } from "@/lib/api/use-api";
 import { useAuth } from "@/lib/auth";
+import { useUndo } from "@/components/toast";
 
 export const keys = {
   me: ["me"] as const,
@@ -434,4 +435,64 @@ export function useSetBudget() {
       qc.invalidateQueries({ queryKey: ["budget-status"] });
     },
   });
+}
+
+/*
+ * Deletes with Undo: the item disappears at once and the real DELETE is sent
+ * after the Undo window (see ToastProvider). Undo refetches, which brings it back.
+ */
+
+export function useRemoveExpense() {
+  const del = useDeleteExpense();
+  const qc = useQueryClient();
+  const undo = useUndo();
+  return (expense: Schemas["ExpenseOut"], label = "Expense") =>
+    undo({
+      message: `${label} deleted`,
+      hide: () =>
+        qc.setQueriesData<Schemas["ExpenseOut"][]>({ queryKey: ["expenses"] }, (old) =>
+          old?.filter((e) => e.id !== expense.id),
+        ),
+      restore: () => qc.invalidateQueries({ queryKey: ["expenses"] }),
+      commit: () => del.mutate(expense.id),
+    });
+}
+
+export function useRemoveFoodLog(date: string) {
+  const del = useDeleteFoodLog(date);
+  const qc = useQueryClient();
+  const undo = useUndo();
+  return (log: Schemas["FoodLogOut"]) =>
+    undo({
+      message: `${log.food_name} removed`,
+      hide: () =>
+        qc.setQueryData<Schemas["ProteinDay"]>(keys.proteinDay(date), (day) => {
+          if (!day) return day;
+          const consumed = Number(day.consumed_g) - Number(log.protein_g);
+          return {
+            ...day,
+            logs: day.logs.filter((l) => l.id !== log.id),
+            consumed_g: String(consumed),
+            remaining_g: day.target_g === null ? day.remaining_g : String(Math.max(0, day.target_g - consumed)),
+          };
+        }),
+      restore: () => qc.invalidateQueries({ queryKey: keys.proteinDay(date) }),
+      commit: () => del.mutate(log.id),
+    });
+}
+
+export function useRemoveHabit() {
+  const del = useDeleteHabit();
+  const qc = useQueryClient();
+  const undo = useUndo();
+  return (habit: { id: string; name: string }) =>
+    undo({
+      message: `${habit.name} deleted`,
+      hide: () =>
+        qc.setQueriesData<Schemas["HabitDay"][]>({ queryKey: ["habits"] }, (old) =>
+          old?.filter((h) => h.id !== habit.id),
+        ),
+      restore: () => qc.invalidateQueries({ queryKey: ["habits"] }),
+      commit: () => del.mutate(habit.id),
+    });
 }

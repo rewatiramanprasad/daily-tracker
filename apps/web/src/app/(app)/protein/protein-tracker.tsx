@@ -10,7 +10,7 @@ import { formatGrams } from "@/lib/format";
 import { MEALS } from "@/lib/labels";
 import { mealForHour } from "@/lib/meal";
 import {
-  useDeleteFoodLog,
+  useRemoveFoodLog,
   useFavorites,
   useFoods,
   useFridge,
@@ -32,7 +32,7 @@ export function ProteinTracker({ date: override }: { date?: string }) {
 
 function Tracker({ date }: { date: string }) {
   const day = useProteinDay(date);
-  const remove = useDeleteFoodLog(date);
+  const remove = useRemoveFoodLog(date);
   const favorites = useFavorites();
   const fridge = useFridge();
   const toggleFavorite = useToggleFavorite();
@@ -117,8 +117,7 @@ function Tracker({ date }: { date: string }) {
                   <Button
                     variant="danger"
                     aria-label={`Remove ${log.food_name}`}
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate(log.id)}
+                    onClick={() => remove(log)}
                   >
                     ✕
                   </Button>
@@ -127,7 +126,7 @@ function Tracker({ date }: { date: string }) {
             ))}
           </ul>
         )}
-        <ErrorMessage error={remove.error ?? toggleFavorite.error} />
+        <ErrorMessage error={toggleFavorite.error} />
       </Card>
     </div>
   );

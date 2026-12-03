@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, expense } from "@/test/fixtures";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, UNDO_MS } from "@/test/render";
 import { API, server } from "@/test/server";
 import { ExpenseTracker } from "./expense-tracker";
 
@@ -110,6 +110,25 @@ describe("ExpenseTracker", () => {
     const list = await screen.findByRole("list", { name: /expenses/i });
     await user.click(within(list).getAllByRole("button", { name: /delete/i })[0]);
     await waitFor(() => expect(deleted).toBe("e-1"));
+  });
+
+  it("hides a deleted expense at once and lets you undo it", async () => {
+    mockApi();
+    let deleted = "";
+    server.use(
+      http.delete(`${API}/v1/expenses/:id`, ({ params }) => {
+        deleted = String(params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderWithProviders(<ExpenseTracker today={TODAY} />);
+    const list = await screen.findByRole("list", { name: /expenses/i });
+    await user.click(within(list).getAllByRole("button", { name: /delete/i })[0]);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: /expenses/i })).getAllByRole("listitem")).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, UNDO_MS + 100));
+    expect(deleted).toBe("");
   });
 
   it("shows who owes what on a split expense", async () => {
