@@ -15,9 +15,7 @@ export default function LoginPage() {
         <span aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-white/10 blur-2xl" />
         <span aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 size-56 rounded-full bg-white/10 blur-2xl" />
         <Link href="/" className="relative flex w-fit items-center gap-2 font-display text-lg font-extrabold">
-          <span className="rounded-[14px] ring-2 ring-white/40">
-            <Logo size={36} decorative />
-          </span>
+          <Logo size={36} decorative tone="light" className="shadow-md shadow-black/15 rounded-[9px]" />
           Daily Tracker
         </Link>
         <p className="relative mt-6 max-w-sm font-display text-2xl font-extrabold md:text-4xl">
