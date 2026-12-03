@@ -8,6 +8,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import {
   CalendarIcon,
   ChartIcon,
+  HabitIcon,
   HomeIcon,
   LogoutIcon,
   MoreIcon,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/protein", label: "Protein" },
   { href: "/expenses", label: "Expenses" },
   { href: "/split", label: "Split" },
+  { href: "/habits", label: "Habits" },
   { href: "/reports", label: "Reports" },
   { href: "/settings", label: "Settings" },
 ] as const;
@@ -47,6 +49,7 @@ const MORE = [
   { href: "/protein", label: "Protein", Icon: ProteinIcon },
   { href: "/expenses", label: "Expenses", Icon: WalletIcon },
   { href: "/split", label: "Split & share", Icon: SplitIcon },
+  { href: "/habits", label: "Water & habits", Icon: HabitIcon },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
 ] as const;
 

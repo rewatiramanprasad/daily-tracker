@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BudgetList } from "@/components/budget-list";
+import { HabitRow } from "@/components/habit-row";
 import { ProteinProgress } from "@/components/protein-progress";
 import { Card, ErrorMessage } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
@@ -9,9 +10,11 @@ import { nextAction } from "@/lib/next-action";
 import {
   useBudgetStatus,
   useExpenses,
+  useHabits,
   useMonthlySummary,
   useProfile,
   useProteinDay,
+  useSetHabitCount,
 } from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
@@ -62,6 +65,8 @@ function Dashboard({ today }: { today: string }) {
           </span>
         </Link>
       )}
+
+      <HabitsCard today={today} />
 
       <Card>
         <div className="mb-3 flex items-center justify-between">
@@ -126,5 +131,48 @@ function Dashboard({ today }: { today: string }) {
         )}
       </Card>
     </div>
+  );
+}
+
+/** Water and habits for today, loggable right here (deleting lives on the Habits page). */
+function HabitsCard({ today }: { today: string }) {
+  const habits = useHabits(today);
+  const setCount = useSetHabitCount(today);
+  return (
+    <Card>
+      <section aria-labelledby="today-habits-title">
+        <div className="flex items-center justify-between">
+          <h2 id="today-habits-title" className="font-semibold">
+            Habits
+          </h2>
+          <Link href="/habits" className={linkClass}>
+            All habits
+          </Link>
+        </div>
+        {habits.isPending ? (
+          <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+        ) : habits.isError ? (
+          <ErrorMessage error={habits.error} />
+        ) : habits.data.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            <Link href="/habits" className={linkClass}>
+              Track water
+            </Link>{" "}
+            and daily habits, and build streaks.
+          </p>
+        ) : (
+          <div className="flex flex-col divide-y divide-border">
+            {habits.data.map((h) => (
+              <HabitRow
+                key={h.id}
+                habit={h}
+                onCount={(count) => setCount.mutate({ habitId: h.id, count })}
+              />
+            ))}
+          </div>
+        )}
+        <ErrorMessage error={setCount.error} />
+      </section>
+    </Card>
   );
 }

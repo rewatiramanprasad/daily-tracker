@@ -85,3 +85,10 @@ export const SplitIcon = (p: IconProps) => (
     <path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 15.5a4.5 4.5 0 0 1 8 4.5" />
   </Svg>
 );
+
+export const HabitIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11Z" />
+    <path d="m9.5 14 2 2 3.5-3.5" />
+  </Svg>
+);

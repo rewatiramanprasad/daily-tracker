@@ -13,6 +13,7 @@ from app.routers import (
     expenses,
     fridge,
     friends,
+    habits,
     profile,
     protein,
     quick_log,
@@ -39,6 +40,7 @@ app.include_router(quick_log.router)
 app.include_router(budgets.router)
 app.include_router(fridge.router)
 app.include_router(friends.router)
+app.include_router(habits.router)
 
 
 @app.get("/health", tags=["health"])
