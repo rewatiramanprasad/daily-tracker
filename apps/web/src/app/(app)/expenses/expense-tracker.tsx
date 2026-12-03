@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { formatMoney, monthLabel, monthRange } from "@/lib/format";
+import { formatMoney, friendlyDate, monthLabel, monthRange } from "@/lib/format";
 import { PAYMENT_MODES } from "@/lib/labels";
 import { equalShares } from "@/lib/split";
 import {
@@ -76,7 +76,7 @@ function Tracker({ today }: { today: string }) {
                 <div>
                   <p className="font-medium">{labels.get(e.category_id) ?? "Unknown category"}</p>
                   <p className="text-muted-foreground">
-                    {e.spent_on} · {PAYMENT_MODES[e.payment_mode]}
+                    {friendlyDate(e.spent_on, today)} · {PAYMENT_MODES[e.payment_mode]}
                     {e.note ? ` · ${e.note}` : ""}
                   </p>
                   {e.splits.length > 0 && (

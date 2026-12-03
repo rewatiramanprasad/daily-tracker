@@ -8,7 +8,7 @@ describe("ProteinProgress", () => {
     render(<ProteinProgress day={proteinDay()} />);
     const maths = screen.getByRole("list", { name: /protein maths/i });
     const rows = within(maths).getAllByRole("listitem");
-    expect(rows.map((r) => r.textContent)).toEqual(["Target70 g", "−Eaten18 g", "=Left52 g"]);
+    expect(rows.map((r) => r.textContent?.replace(/\u00a0/g, " "))).toEqual(["Target70 g", "−Eaten18 g", "=Left52 g"]);
   });
 
   it("shows 0 g left and a ✓ once the goal is reached", () => {

@@ -97,7 +97,7 @@ describe("TodayDashboard", () => {
   it("leads with one next action that fits the day", async () => {
     mockApi();
     renderWithProviders(<TodayDashboard today={TODAY} />);
-    const next = await screen.findByRole("link", { name: /^log food.*52 g protein to go/i });
+    const next = await screen.findByRole("link", { name: /^log food.*52\sg protein to go/i });
     expect(next).toHaveAttribute("href", "/protein");
   });
 
