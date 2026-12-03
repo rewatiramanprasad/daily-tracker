@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatGrams,
   formatMoney,
+  formatRupees,
   friendlyDate,
   monthLabel,
   monthName,
@@ -58,6 +59,14 @@ describe("monthLabel", () => {
 describe("formatGrams spacing", () => {
   it("keeps the number and unit together on one line", () => {
     expect(formatGrams(26)).toBe("26\u00a0g");
+  });
+});
+
+describe("formatRupees", () => {
+  it("rounds to whole rupees for headline numbers", () => {
+    expect(formatRupees("6820.00")).toBe("₹6,820");
+    expect(formatRupees(98450.6)).toBe("₹98,451");
+    expect(formatRupees(0)).toBe("₹0");
   });
 });
 

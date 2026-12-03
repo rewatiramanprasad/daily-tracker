@@ -51,8 +51,8 @@ describe("page heroes", () => {
     );
     renderWithProviders(<ExpensesHero today={TODAY} />);
     const list = await stats(/^expenses$/i);
-    expect(await within(list).findByText("₹190.00")).toBeInTheDocument();
-    expect(await within(list).findByText("₹6,820.00")).toBeInTheDocument();
+    expect(await within(list).findByText("₹190")).toBeInTheDocument();
+    expect(await within(list).findByText("₹6,820")).toBeInTheDocument();
     expect(list).toHaveTextContent("Rent");
   });
 
@@ -84,7 +84,7 @@ describe("page heroes", () => {
     );
     renderWithProviders(<SplitHero />);
     const list = await stats(/split & share/i);
-    expect(await within(list).findByText("₹250.00")).toBeInTheDocument();
+    expect(await within(list).findByText("₹250")).toBeInTheDocument();
     expect(list).toHaveTextContent(/2 of 3\s*Friends who owe/);
   });
 
@@ -99,8 +99,8 @@ describe("page heroes", () => {
     );
     renderWithProviders(<ReportsHero today={TODAY} />);
     const list = await stats(/^reports$/i);
-    expect(await within(list).findByText("₹6,820.00")).toBeInTheDocument();
-    expect(await within(list).findByText("₹98,450.00")).toBeInTheDocument();
+    expect(await within(list).findByText("₹6,820")).toBeInTheDocument();
+    expect(await within(list).findByText("₹98,450")).toBeInTheDocument();
   });
 
   it("Calendar: days logged and protein goals met this month", async () => {

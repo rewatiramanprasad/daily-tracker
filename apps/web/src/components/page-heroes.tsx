@@ -1,7 +1,7 @@
 "use client";
 
 import { PageHero, type HeroStat } from "@/components/page-hero";
-import { formatGrams, formatMoney, monthLabel } from "@/lib/format";
+import { formatGrams, formatRupees, monthLabel } from "@/lib/format";
 import { DIETS, signName } from "@/lib/labels";
 import {
   useCalendar,
@@ -60,8 +60,8 @@ export const ExpensesHero = withToday(function ExpensesHero({ today }) {
   const todayTotal = (spent ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
   const top = summary?.by_category[0];
   const stats: HeroStat[] = [
-    { label: "Today", emoji: "☀️", value: spent ? formatMoney(todayTotal) : DOTS },
-    { label: "This month", emoji: "🗓️", value: summary ? formatMoney(summary.total) : DOTS },
+    { label: "Today", emoji: "☀️", value: spent ? formatRupees(todayTotal) : DOTS },
+    { label: "This month", emoji: "🗓️", value: summary ? formatRupees(summary.total) : DOTS },
     { label: "Top category", emoji: "🏷️", value: summary ? (top?.name ?? "–") : DOTS },
   ];
   return <PageHero title="Expenses" tone="money" subtitle="Every rupee, in its place." stats={stats} />;
@@ -95,7 +95,7 @@ export function SplitHero() {
   const owed = (friends ?? []).reduce((sum, f) => sum + Number(f.owes), 0);
   const owing = (friends ?? []).filter((f) => Number(f.owes) > 0).length;
   const stats: HeroStat[] = [
-    { label: "Owed to you", emoji: "💰", value: friends ? formatMoney(owed) : DOTS },
+    { label: "Owed to you", emoji: "💰", value: friends ? formatRupees(owed) : DOTS },
     { label: "Friends who owe", emoji: "👥", value: friends ? `${owing} of ${friends.length}` : DOTS },
   ];
   return (
@@ -113,8 +113,8 @@ export const ReportsHero = withToday(function ReportsHero({ today }) {
   const monthly = useMonthlySummary(year, month).data;
   const yearly = useYearlySummary(year).data;
   const stats: HeroStat[] = [
-    { label: monthLabel(year, month), emoji: "🗓️", value: monthly ? formatMoney(monthly.total) : DOTS },
-    { label: `Year ${year}`, emoji: "📈", value: yearly ? formatMoney(yearly.total) : DOTS },
+    { label: monthLabel(year, month), emoji: "🗓️", value: monthly ? formatRupees(monthly.total) : DOTS },
+    { label: `Year ${year}`, emoji: "📈", value: yearly ? formatRupees(yearly.total) : DOTS },
   ];
   return <PageHero title="Reports" tone="money" subtitle="Where your money goes." stats={stats} />;
 });

@@ -15,6 +15,17 @@ export function formatMoney(amount: string | number): string {
   return inr.format(Number(amount));
 }
 
+const inrWhole = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+/** Whole rupees ("₹6,820") for headline numbers where space is tight. */
+export function formatRupees(amount: string | number): string {
+  return inrWhole.format(Math.round(Number(amount)));
+}
+
 export function formatGrams(grams: string | number): string {
   // Non-breaking space: "26 g" never splits across two lines.
   return `${Number(Number(grams).toFixed(1))}\u00a0g`;
