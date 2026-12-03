@@ -87,6 +87,26 @@ Repository secrets (not environment) for the keep-alive job: `SUPABASE_URL`, `SU
 (`API · lint, tests, migrations`, `Web · lint, types, tests, build`, `API types are up to date`)
 to pass before merging.
 
+### 7. Daily reminders (web push)
+
+Optional. Until these are set, the Reminders card in Settings says reminders
+aren't set up, and the hourly job does nothing.
+
+1. Make a key pair once: `cd apps/api && uv run python scripts/gen_vapid.py`.
+2. API project on Vercel → **Settings → Environment Variables (Production)**:
+   - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: from step 1 (mark the private key **Secret**).
+   - `CRON_SECRET`: any long random string, e.g. `openssl rand -hex 32`.
+3. GitHub → **Settings → Secrets and variables → Actions → Secrets**: add the same
+   `CRON_SECRET`.
+4. Redeploy (Actions → CI/CD → Run workflow), then test: Settings → Reminders →
+   **Turn on notifications** → **Send a test**. To try the hourly job now:
+   Actions → **Reminders** → Run workflow, hour `13`.
+
+`.github/workflows/reminders.yml` calls `POST /v1/reminders/run` at 10:00, 13:00, 16:00,
+19:00 and 21:00 India time. (Vercel's free plan only allows daily cron jobs, so GitHub
+Actions does the scheduling.) On iPhone, notifications need iOS 16.4+ and the app added
+to the Home Screen.
+
 ## Day to day
 
 ```bash
