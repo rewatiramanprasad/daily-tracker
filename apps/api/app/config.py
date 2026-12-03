@@ -19,6 +19,14 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
 
+    # Web Push (daily reminders). Generate with: uv run python scripts/gen_vapid.py
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    # Contact for push services: a mailto: or https: URL you own.
+    vapid_subject: str = "https://daily-tracker-web-vert.vercel.app"
+    # Shared secret the hourly GitHub Action sends to /v1/reminders/run. Empty = run disabled.
+    cron_secret: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

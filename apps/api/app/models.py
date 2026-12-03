@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Numeric, String, UniqueConstraint
+from sqlalchemy import DateTime, Numeric, String, UniqueConstraint, false
 from sqlmodel import Field, SQLModel
 
 
@@ -55,6 +55,9 @@ class Profile(SQLModel, table=True):
     # Where friends pay the user back (shown in split statements).
     upi_id: str | None = Field(default=None, max_length=100)
     upi_mobile: str | None = Field(default=None, max_length=10)
+    # Daily push reminders (off until the user switches them on).
+    remind_water: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    remind_meals: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 
@@ -198,4 +201,17 @@ class Budget(SQLModel, table=True):
     user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
     category_id: uuid.UUID = Field(foreign_key="categories.id", ondelete="CASCADE")
     amount: Decimal = Field(sa_type=Numeric(12, 2))
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class PushSubscription(SQLModel, table=True):
+    """One browser/phone that agreed to receive notifications for a user."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    endpoint: str = Field(max_length=1000, unique=True)
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))

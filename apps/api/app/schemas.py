@@ -20,6 +20,8 @@ class ProfileOut(BaseModel):
     currency: str
     upi_id: str | None
     upi_mobile: str | None
+    remind_water: bool
+    remind_meals: bool
 
 
 UPI_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{1,99}@[a-z]{2,64}$")
@@ -35,6 +37,8 @@ class ProfileUpdate(BaseModel):
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     upi_id: str | None = None  # "name@bank"; empty string clears it
     upi_mobile: str | None = None  # Indian mobile, any common format; empty clears it
+    remind_water: bool | None = None
+    remind_meals: bool | None = None
 
     @field_validator("upi_id")
     @classmethod
@@ -334,3 +338,33 @@ class OutfitOut(BaseModel):
     day_colours: list[ColourOut]
     sign_colours: list[ColourOut]
     planet_day: bool  # the sign's own planet rules today
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=200)
+    auth: str = Field(min_length=1, max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    """What the browser's PushManager.subscribe() returns (JSON form)."""
+
+    endpoint: str = Field(max_length=1000, pattern=r"^https://")
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+class PushKeyOut(BaseModel):
+    public_key: str | None
+
+
+class PushTestOut(BaseModel):
+    sent: int
+
+
+class ReminderRunOut(BaseModel):
+    users: int
+    sent: int
+    removed: int
