@@ -35,6 +35,22 @@
   --danger: #be123c;
   --danger-soft: #fff1f2;
   --danger-soft-foreground: #9f1239;
+
+  /* Section accents, so each card is recognisable at a glance */
+  --water: #0369a1;
+  --water-soft: #e0f2fe;
+  --water-soft-foreground: #075985;
+  --money: #6d28d9;
+  --money-soft: #f3e8ff;
+  --money-soft-foreground: #5b21b6;
+  --habit: #c2410c;
+  --habit-soft: #fff7ed;
+  --habit-soft-foreground: #9a3412;
+
+  /* Today's header: emerald into teal */
+  --hero-from: #047857;
+  --hero-to: #0e7490;
+  --hero-foreground: #ffffff;
 }
 
 .dark {
@@ -58,6 +74,20 @@
   --danger: #fb7185;
   --danger-soft: #3f0a17;
   --danger-soft-foreground: #fda4af;
+
+  --water: #38bdf8;
+  --water-soft: #082f49;
+  --water-soft-foreground: #7dd3fc;
+  --money: #a78bfa;
+  --money-soft: #2e1065;
+  --money-soft-foreground: #c4b5fd;
+  --habit: #fb923c;
+  --habit-soft: #431407;
+  --habit-soft-foreground: #fdba74;
+
+  --hero-from: #065f46;
+  --hero-to: #155e75;
+  --hero-foreground: #ffffff;
 }
 
 @theme inline {
@@ -79,9 +109,23 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-water: var(--water);
+  --color-water-soft: var(--water-soft);
+  --color-water-soft-foreground: var(--water-soft-foreground);
+  --color-money: var(--money);
+  --color-money-soft: var(--money-soft);
+  --color-money-soft-foreground: var(--money-soft-foreground);
+  --color-habit: var(--habit);
+  --color-habit-soft: var(--habit-soft);
+  --color-habit-soft-foreground: var(--habit-soft-foreground);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-hero-foreground: var(--hero-foreground);
 
   /* Mukta: Latin + Devanagari (Hindi later), set up in layout.tsx */
   --font-sans: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
+  /* Plus Jakarta Sans: headings and big numbers */
+  --font-display: var(--font-jakarta), var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -95,6 +139,10 @@
     @apply bg-background text-foreground font-sans antialiased;
     /* Digits line up in columns of ₹ amounts and grams. */
     font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2 {
+    @apply font-display tracking-tight;
   }
   *,
   ::before,

@@ -12,7 +12,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition disabled:opacity-50",
+        "inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50",
         variant === "primary" && "bg-primary text-primary-foreground hover:bg-primary/90",
         variant === "ghost" && "text-foreground hover:bg-muted",
         variant === "danger" && "text-danger hover:bg-danger-soft",
@@ -24,7 +24,7 @@ export function Button({
 }
 
 const fieldClass =
-  "min-h-11 w-full rounded-lg border border-border-strong bg-card px-3 py-2 text-base sm:text-sm";
+  "min-h-11 w-full rounded-xl border border-border-strong bg-card px-3 py-2 text-base focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:outline-none sm:text-sm";
 
 export function Field({
   label,
@@ -62,7 +62,7 @@ export function SelectField({
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={cx("rounded-xl border border-border bg-card p-5", className)}
+      className={cx("rounded-2xl border border-border bg-card p-5 shadow-sm shadow-black/[0.03]", className)}
       {...props}
     />
   );

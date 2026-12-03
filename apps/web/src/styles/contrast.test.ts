@@ -43,6 +43,16 @@ const PAIRS: [string, string, number][] = [
   ["primary-soft-foreground", "primary-soft", 4.5],
   ["warning-soft-foreground", "warning-soft", 4.5],
   ["danger-soft-foreground", "danger-soft", 4.5],
+  // Section accents: water / money / habits, as text on cards and on their soft chips
+  ["water", "card", 4.5],
+  ["money", "card", 4.5],
+  ["habit", "card", 4.5],
+  ["water-soft-foreground", "water-soft", 4.5],
+  ["money-soft-foreground", "money-soft", 4.5],
+  ["habit-soft-foreground", "habit-soft", 4.5],
+  // Today's gradient header: white text must read on both ends
+  ["hero-foreground", "hero-from", 4.5],
+  ["hero-foreground", "hero-to", 4.5],
   ["primary", "background", 3], // button shape against the page
   ["border-strong", "card", 3], // input outlines
 ];
