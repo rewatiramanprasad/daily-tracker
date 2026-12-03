@@ -28,6 +28,11 @@ describe("Landing page", () => {
     }
   });
 
+  it("shows the app logo", () => {
+    render(<Home />);
+    expect(screen.getByRole("img", { name: "Daily Tracker" })).toBeInTheDocument();
+  });
+
   it("links to login", () => {
     render(<Home />);
     expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute("href", "/login");
