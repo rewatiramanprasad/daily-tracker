@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SettingsHero } from "@/components/page-heroes";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ChartIcon } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Settings · Daily Tracker" };
 export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-extrabold">Settings</h1>
+      <SettingsHero />
       <Card>
         <CardHeader title="Profile" icon="👤" className="mb-4" />
         <SettingsForm />
