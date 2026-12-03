@@ -2,10 +2,23 @@
 
 import { useId, useMemo, useState } from "react";
 import { PlusIcon } from "@/components/icons";
-import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
+import {
+  Button,
+  Card,
+  CardHeader,
+  ErrorMessage,
+  Field,
+  SelectField,
+} from "@/components/ui";
 import { EmptyState, Skeleton } from "@/components/states";
+import { SwipeRow } from "@/components/swipe-row";
 import type { Schemas } from "@/lib/api/client";
-import { formatMoney, friendlyDate, monthLabel, monthRange } from "@/lib/format";
+import {
+  formatMoney,
+  friendlyDate,
+  monthLabel,
+  monthRange,
+} from "@/lib/format";
 import { PAYMENT_MODES } from "@/lib/labels";
 import { equalShares } from "@/lib/split";
 import {
@@ -27,15 +40,24 @@ export function ExpenseTracker({ today: override }: { today?: string }) {
 
 function Tracker({ today }: { today: string }) {
   const [thisYear, thisMonth] = today.split("-").map(Number);
-  const [{ year, month }, setYm] = useState({ year: thisYear, month: thisMonth });
+  const [{ year, month }, setYm] = useState({
+    year: thisYear,
+    month: thisMonth,
+  });
   const { from, to } = monthRange(year, month);
   const isCurrentMonth = year === thisYear && month === thisMonth;
 
   const categories = useCategories();
   const expenses = useExpenses(from, to);
   const remove = useRemoveExpense();
-  const labels = useMemo(() => categoryLabels(categories.data ?? []), [categories.data]);
-  const total = (expenses.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
+  const labels = useMemo(
+    () => categoryLabels(categories.data ?? []),
+    [categories.data],
+  );
+  const total = (expenses.data ?? []).reduce(
+    (sum, e) => sum + Number(e.amount),
+    0,
+  );
 
   function shift(delta: number) {
     const d = new Date(year, month - 1 + delta, 1);
@@ -48,12 +70,18 @@ function Tracker({ today }: { today: string }) {
 
       <Card>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <Button variant="ghost" aria-label="Previous month" onClick={() => shift(-1)}>
+          <Button
+            variant="ghost"
+            aria-label="Previous month"
+            onClick={() => shift(-1)}
+          >
             ←
           </Button>
           <div className="text-center">
             <h2 className="font-semibold">{monthLabel(year, month)}</h2>
-            <p className="text-sm text-muted-foreground">{formatMoney(total)}</p>
+            <p className="text-sm text-muted-foreground">
+              {formatMoney(total)}
+            </p>
           </div>
           <Button
             variant="ghost"
@@ -74,38 +102,50 @@ function Tracker({ today }: { today: string }) {
             Add what you spend above and it shows up here, sorted by day.
           </EmptyState>
         ) : (
-          <ul aria-label="Expenses" className="flex flex-col divide-y divide-border">
+          <ul
+            aria-label="Expenses"
+            className="flex flex-col divide-y divide-border"
+          >
             {expenses.data.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-4 py-2 text-sm">
-                <div>
-                  <p className="font-medium">{labels.get(e.category_id) ?? "Unknown category"}</p>
-                  <p className="text-muted-foreground">
-                    {friendlyDate(e.spent_on, today)} · {PAYMENT_MODES[e.payment_mode]}
-                    {e.note ? ` · ${e.note}` : ""}
-                  </p>
-                  {e.splits.length > 0 && (
-                    <p className="text-muted-foreground">
-                      <span aria-hidden>👥 </span>
-                      {e.splits
-                        .map((s) =>
-                          s.paid
-                            ? `${s.friend_name} paid ${formatMoney(s.amount)} ✓`
-                            : `${s.friend_name} owes ${formatMoney(s.amount)}`,
-                        )
-                        .join(" · ")}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{formatMoney(e.amount)}</span>
-                  <Button
-                    variant="danger"
-                    aria-label={`Delete ${formatMoney(e.amount)} expense`}
-                    onClick={() => remove(e)}
-                  >
-                    ✕
-                  </Button>
-                </div>
+              <li key={e.id}>
+                <SwipeRow onDelete={() => remove(e)}>
+                  <div className="flex items-center justify-between gap-4 py-2 text-sm">
+                    <div>
+                      <p className="font-medium">
+                        {labels.get(e.category_id) ?? "Unknown category"}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {friendlyDate(e.spent_on, today)} ·{" "}
+                        {PAYMENT_MODES[e.payment_mode]}
+                        {e.note ? ` · ${e.note}` : ""}
+                      </p>
+                      {e.splits.length > 0 && (
+                        <p className="text-muted-foreground">
+                          <span aria-hidden>👥 </span>
+                          {e.splits
+                            .map((s) =>
+                              s.paid
+                                ? `${s.friend_name} paid ${formatMoney(s.amount)} ✓`
+                                : `${s.friend_name} owes ${formatMoney(s.amount)}`,
+                            )
+                            .join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">
+                        {formatMoney(e.amount)}
+                      </span>
+                      <Button
+                        variant="danger"
+                        aria-label={`Delete ${formatMoney(e.amount)} expense`}
+                        onClick={() => remove(e)}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  </div>
+                </SwipeRow>
               </li>
             ))}
           </ul>
@@ -130,7 +170,8 @@ function AddExpenseForm({
   const [note, setNote] = useState("");
   const [split, setSplit] = useState<SplitState>(NO_SPLIT);
 
-  const selected = categoryId || categories[0]?.children?.[0]?.id || categories[0]?.id || "";
+  const selected =
+    categoryId || categories[0]?.children?.[0]?.id || categories[0]?.id || "";
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -236,7 +277,10 @@ const NO_SPLIT: SplitState = { on: false, includeMe: true, friends: [] };
 /** Each friend's share: what was typed, otherwise an equal part. */
 function sharesFor(split: SplitState, amount: string) {
   const equal = equalShares(amount, split.friends.length, split.includeMe);
-  return split.friends.map((f, i) => ({ friend_name: f.name, amount: f.custom ?? equal[i] }));
+  return split.friends.map((f, i) => ({
+    friend_name: f.name,
+    amount: f.custom ?? equal[i],
+  }));
 }
 
 /** "I paid for friends": pick names (old ones are suggested) and how much each owes. */
@@ -253,7 +297,9 @@ function SplitSection({
   const listId = useId();
   const [name, setName] = useState("");
   const shares = sharesFor(split, amount);
-  const myPart = (Number(amount) || 0) - shares.reduce((sum, s) => sum + Number(s.amount || 0), 0);
+  const myPart =
+    (Number(amount) || 0) -
+    shares.reduce((sum, s) => sum + Number(s.amount || 0), 0);
 
   function addFriend() {
     const typed = name.split(/\s+/).filter(Boolean).join(" ");
@@ -262,13 +308,19 @@ function SplitSection({
     // Reuse the saved spelling, so "rahul" and "Rahul" stay one person.
     const known = friends.data?.find((f) => f.name.toLowerCase() === key)?.name;
     if (!split.friends.some((f) => f.name.toLowerCase() === key)) {
-      onChange({ ...split, friends: [...split.friends, { name: known ?? typed }] });
+      onChange({
+        ...split,
+        friends: [...split.friends, { name: known ?? typed }],
+      });
     }
     setName("");
   }
 
   function update(i: number, custom: string | undefined) {
-    onChange({ ...split, friends: split.friends.map((f, j) => (j === i ? { ...f, custom } : f)) });
+    onChange({
+      ...split,
+      friends: split.friends.map((f, j) => (j === i ? { ...f, custom } : f)),
+    });
   }
 
   return (
@@ -280,7 +332,10 @@ function SplitSection({
           checked={split.on}
           onChange={(e) => onChange({ ...split, on: e.target.checked })}
         />
-        Split with friends <span className="font-normal text-muted-foreground">(I paid for them)</span>
+        Split with friends{" "}
+        <span className="font-normal text-muted-foreground">
+          (I paid for them)
+        </span>
       </label>
 
       {split.on && (
@@ -305,7 +360,12 @@ function SplitSection({
                 <option key={f.id} value={f.name} />
               ))}
             </datalist>
-            <Button type="button" variant="ghost" className="border border-border" onClick={addFriend}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="border border-border"
+              onClick={addFriend}
+            >
               Add friend
             </Button>
           </div>
@@ -329,7 +389,10 @@ function SplitSection({
           {split.friends.length > 0 && (
             <ul aria-label="Split with" className="flex flex-col gap-2">
               {split.friends.map((f, i) => (
-                <li key={f.name} className="grid grid-cols-[1fr_auto] items-end gap-2">
+                <li
+                  key={f.name}
+                  className="grid grid-cols-[1fr_auto] items-end gap-2"
+                >
                   <Field
                     label={`${f.name}'s share (₹)`}
                     type="number"
@@ -345,7 +408,10 @@ function SplitSection({
                     variant="danger"
                     aria-label={`Remove ${f.name}`}
                     onClick={() =>
-                      onChange({ ...split, friends: split.friends.filter((_, j) => j !== i) })
+                      onChange({
+                        ...split,
+                        friends: split.friends.filter((_, j) => j !== i),
+                      })
                     }
                   >
                     ✕
@@ -355,7 +421,13 @@ function SplitSection({
             </ul>
           )}
           {split.friends.length > 0 && (
-            <p className={myPart < 0 ? "text-sm text-danger" : "text-sm text-muted-foreground"}>
+            <p
+              className={
+                myPart < 0
+                  ? "text-sm text-danger"
+                  : "text-sm text-muted-foreground"
+              }
+            >
               {myPart < 0
                 ? "Shares add up to more than the amount."
                 : `Your part: ${formatMoney(myPart)}`}

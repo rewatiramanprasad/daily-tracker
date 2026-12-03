@@ -5,8 +5,14 @@ import { HabitRow } from "@/components/habit-row";
 import { HabitIcon, PlusIcon } from "@/components/icons";
 import { Button, Card, CardHeader, ErrorMessage, Field } from "@/components/ui";
 import { EmptyState, Skeleton } from "@/components/states";
+import { SwipeRow } from "@/components/swipe-row";
 import type { Schemas } from "@/lib/api/client";
-import { useCreateHabit, useHabits, useRemoveHabit, useSetHabitCount } from "@/lib/queries";
+import {
+  useCreateHabit,
+  useHabits,
+  useRemoveHabit,
+  useSetHabitCount,
+} from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
 /** One-tap starters. Water is the reason this page exists. */
@@ -40,7 +46,12 @@ function Habits({ today }: { today: string }) {
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <CardHeader title="Today" icon={<HabitIcon />} tone="habit" className="mb-1" />
+        <CardHeader
+          title="Today"
+          icon={<HabitIcon />}
+          tone="habit"
+          className="mb-1"
+        />
         {habits.data.length === 0 ? (
           <EmptyState emoji="💧" title="No habits yet">
             Start with water below, or add your own.
@@ -48,12 +59,13 @@ function Habits({ today }: { today: string }) {
         ) : (
           <div className="flex flex-col divide-y divide-border">
             {habits.data.map((h) => (
-              <HabitRow
-                key={h.id}
-                habit={h}
-                onCount={(count) => setCount.mutate({ habitId: h.id, count })}
-                onDelete={() => remove(h)}
-              />
+              <SwipeRow key={h.id} onDelete={() => remove(h)}>
+                <HabitRow
+                  habit={h}
+                  onCount={(count) => setCount.mutate({ habitId: h.id, count })}
+                  onDelete={() => remove(h)}
+                />
+              </SwipeRow>
             ))}
           </div>
         )}
@@ -117,7 +129,10 @@ function AddHabitForm() {
   return (
     <Card>
       <CardHeader title="Add a habit" icon={<PlusIcon />} tone="habit" />
-      <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1.5fr]">
+      <form
+        onSubmit={onSubmit}
+        className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1.5fr]"
+      >
         <Field
           label="Habit"
           required
