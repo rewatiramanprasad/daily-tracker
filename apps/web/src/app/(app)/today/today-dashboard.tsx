@@ -162,7 +162,7 @@ function Glance({
   return (
     <section
       aria-labelledby="glance-title"
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-hero-from to-hero-to p-5 text-hero-foreground shadow-lg shadow-hero-from/20 sm:p-6"
+      className="relative overflow-hidden rounded-3xl bg-linear-to-br from-hero-from to-hero-to p-5 text-hero-foreground shadow-lg shadow-hero-from/20 sm:p-6"
     >
       {/* Soft light blobs for depth; decorative only. */}
       <span aria-hidden className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/10 blur-2xl" />

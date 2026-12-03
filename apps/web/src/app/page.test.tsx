@@ -6,13 +6,26 @@ describe("Landing page", () => {
   it("explains the product", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/daily tracker/i);
-    expect(screen.getByRole("heading", { name: /protein planner/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /expense tracker/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /everything for your day/i })).toBeInTheDocument();
   });
 
   it("shows the app logo", () => {
     render(<Home />);
     expect(screen.getByRole("img", { name: "Daily Tracker" })).toBeInTheDocument();
+  });
+
+  it("shows every feature, not just protein and expenses", () => {
+    render(<Home />);
+    for (const name of [
+      /protein planner/i,
+      /expense tracker/i,
+      /water & habits/i,
+      /split with friends/i,
+      /calendar/i,
+      /today's colour/i,
+    ]) {
+      expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
+    }
   });
 
   it("links to login", () => {
