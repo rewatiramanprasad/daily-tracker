@@ -767,6 +767,28 @@
           "protein_goal": {
             "$ref": "#/components/schemas/ProteinGoal"
           },
+          "upi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id"
+          },
+          "upi_mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Mobile"
+          },
           "weight_kg": {
             "anyOf": [
               {
@@ -798,7 +820,9 @@
           "protein_goal",
           "diet_type",
           "zodiac_sign",
-          "currency"
+          "currency",
+          "upi_id",
+          "upi_mobile"
         ],
         "title": "ProfileOut",
         "type": "object"
@@ -849,6 +873,28 @@
                 "type": "null"
               }
             ]
+          },
+          "upi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id"
+          },
+          "upi_mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Mobile"
           },
           "weight_kg": {
             "anyOf": [

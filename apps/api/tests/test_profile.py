@@ -1,3 +1,5 @@
+import pytest
+
 from app.seed import DEFAULT_CATEGORIES
 
 
@@ -53,3 +55,49 @@ async def test_users_are_isolated(client, client_b):
     res = await client_b.get("/v1/me")
     assert res.json()["display_name"] is None
     assert res.json()["email"] == "b@test.dev"
+
+
+# ---------- payment details, so friends can pay back by UPI ----------
+
+
+async def test_payment_details_start_empty(client):
+    body = (await client.get("/v1/me")).json()
+    assert body["upi_id"] is None
+    assert body["upi_mobile"] is None
+
+
+async def test_save_upi_id_lowercased_and_trimmed(client):
+    res = await client.patch("/v1/me", json={"upi_id": "  Raman.P@OKAXIS "})
+    assert res.status_code == 200
+    assert res.json()["upi_id"] == "raman.p@okaxis"
+
+
+@pytest.mark.parametrize("bad", ["raman", "raman@", "@okaxis", "ra man@okaxis", "a@b@c", "x@ok1"])
+async def test_rejects_an_invalid_upi_id(client, bad):
+    assert (await client.patch("/v1/me", json={"upi_id": bad})).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("typed", "saved"),
+    [
+        ("9876543210", "9876543210"),
+        ("+91 98765 43210", "9876543210"),
+        ("098765-43210", "9876543210"),
+    ],
+)
+async def test_save_mobile_as_ten_digits(client, typed, saved):
+    res = await client.patch("/v1/me", json={"upi_mobile": typed})
+    assert res.status_code == 200
+    assert res.json()["upi_mobile"] == saved
+
+
+@pytest.mark.parametrize("bad", ["12345", "5876543210", "98765432101", "abcdefghij"])
+async def test_rejects_an_invalid_mobile(client, bad):
+    assert (await client.patch("/v1/me", json={"upi_mobile": bad})).status_code == 422
+
+
+async def test_clear_payment_details(client):
+    await client.patch("/v1/me", json={"upi_id": "raman@okaxis", "upi_mobile": "9876543210"})
+    res = await client.patch("/v1/me", json={"upi_id": "", "upi_mobile": None})
+    assert res.json()["upi_id"] is None
+    assert res.json()["upi_mobile"] is None

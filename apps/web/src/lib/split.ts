@@ -1,5 +1,14 @@
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, monthName } from "@/lib/format";
+import { formatMobile, payPageUrl } from "@/lib/upi";
+
+/** Where the friend pays the user back. From the profile; origin = this site's address. */
+export type Payee = {
+  origin: string;
+  name: string | null;
+  upiId: string | null;
+  mobile: string | null;
+};
 
 /**
  * Each friend's equal part of `total`, as "123.45" strings.
@@ -23,7 +32,11 @@ export function shortDate(iso: string): string {
 
 /** Plain text a friend can read in WhatsApp: when, what, their part, and the total.
  *  Only shares not yet paid back. */
-export function statementMessage(s: Schemas["FriendStatement"], period: string): string {
+export function statementMessage(
+  s: Schemas["FriendStatement"],
+  period: string,
+  payee?: Payee,
+): string {
   const lines = s.items.filter((i) => !i.paid).map(
     (i) =>
       `• ${shortDate(i.spent_on)} · ${i.category}${i.note ? ` (${i.note})` : ""}: ` +
@@ -36,7 +49,19 @@ export function statementMessage(s: Schemas["FriendStatement"], period: string):
     ...lines,
     "",
     `Total: ${formatMoney(s.total_share)}`,
+    ...payLines(s.total_share, period, payee),
   ].join("\n");
+}
+
+function payLines(amount: string, period: string, payee?: Payee): string[] {
+  if (!payee || (!payee.upiId && !payee.mobile)) return [];
+  const lines = [""];
+  if (payee.upiId) {
+    const link = { pa: payee.upiId, pn: payee.name ?? undefined, am: amount, tn: period };
+    lines.push(`Pay by UPI: ${payPageUrl(payee.origin, link)}`, `UPI ID: ${payee.upiId}`);
+  }
+  if (payee.mobile) lines.push(`GPay / PhonePe / Paytm: ${formatMobile(payee.mobile)}`);
+  return lines;
 }
 
 /** wa.me opens WhatsApp (app or web) with the text filled in; you pick the chat. */

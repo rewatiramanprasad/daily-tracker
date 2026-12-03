@@ -52,6 +52,9 @@ class Profile(SQLModel, table=True):
     diet_type: DietType = Field(default=DietType.veg, sa_type=String(20))
     zodiac_sign: str | None = Field(default=None, max_length=20)
     currency: str = Field(default="INR", max_length=3)
+    # Where friends pay the user back (shown in split statements).
+    upi_id: str | None = Field(default=None, max_length=100)
+    upi_mobile: str | None = Field(default=None, max_length=10)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/lib/api/client";
+import { profile } from "@/test/fixtures";
 import { renderWithProviders } from "@/test/render";
 import { API, server } from "@/test/server";
 import { SplitShare } from "./split-share";
@@ -42,9 +43,10 @@ function statement(f = FRIENDS[1]): Schemas["FriendStatement"] {
   };
 }
 
-function mockApi(friends = FRIENDS, empty = false) {
+function mockApi(friends = FRIENDS, empty = false, me = profile()) {
   const asked: string[] = [];
   server.use(
+    http.get(`${API}/v1/me`, () => HttpResponse.json(me)),
     http.get(`${API}/v1/friends`, () => HttpResponse.json(friends)),
     http.get(`${API}/v1/friends/:id/statement`, ({ params, request }) => {
       const q = new URL(request.url).searchParams;
@@ -151,6 +153,7 @@ describe("Split & share with paid shares", () => {
     const items = s.items.map((i, n) => ({ ...i, paid: allPaid || n === 0 }));
     const asked: string[] = [];
     server.use(
+      http.get(`${API}/v1/me`, () => HttpResponse.json(profile())),
       http.get(`${API}/v1/friends`, () => HttpResponse.json([FRIENDS[1]])),
       http.get(`${API}/v1/friends/:id/statement`, () =>
         HttpResponse.json({
@@ -198,5 +201,25 @@ describe("Split & share with paid shares", () => {
     expect(await screen.findByText(/all paid up/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /whatsapp/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /paid it all back/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("Split & share: getting paid back", () => {
+  it("adds my UPI pay link to the WhatsApp message", async () => {
+    mockApi(FRIENDS, false, profile({ display_name: "Raman", upi_id: "raman@okaxis" }));
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.selectOptions(await screen.findByLabelText(/friend/i), "f-2");
+    const link = await screen.findByRole("link", { name: /send to rahul on whatsapp/i });
+    await waitFor(() => {
+      const text = decodeURIComponent(link.getAttribute("href")!.split("text=")[1]);
+      expect(text).toContain(`Pay by UPI: ${window.location.origin}/pay?pa=raman%40okaxis&pn=Raman&am=190.00`);
+    });
+  });
+
+  it("suggests adding a UPI ID when none is saved", async () => {
+    mockApi();
+    renderWithProviders(<SplitShare today={TODAY} />);
+    const hint = await screen.findByText(/add your upi id/i);
+    expect(hint.closest("p")!.querySelector("a")).toHaveAttribute("href", "/settings");
   });
 });

@@ -7,6 +7,7 @@ import { server } from "@/test/server";
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 
 // Any request without a mock handler fails the test, so nothing hits a real network.
@@ -16,5 +17,6 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   navigation.pathname = "/";
+  navigation.search = "";
 });
 afterAll(() => server.close());

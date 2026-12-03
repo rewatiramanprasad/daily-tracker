@@ -90,3 +90,41 @@ describe("statementMessage with paid shares", () => {
     expect(text).toContain("Total: ₹40.00");
   });
 });
+
+describe("statementMessage with payment details", () => {
+  const ORIGIN = "https://daily-tracker.app";
+
+  it("adds a one-tap UPI pay link for what's still owed", () => {
+    const text = statementMessage(statement, "November 2026", {
+      origin: ORIGIN,
+      name: "Raman",
+      upiId: "raman@okaxis",
+      mobile: null,
+    });
+    expect(text).toContain(
+      "Pay by UPI: https://daily-tracker.app/pay?pa=raman%40okaxis&pn=Raman&am=190.00&tn=November%202026",
+    );
+    expect(text).toContain("UPI ID: raman@okaxis");
+  });
+
+  it("gives the mobile number for GPay / PhonePe / Paytm too", () => {
+    const text = statementMessage(statement, "November 2026", {
+      origin: ORIGIN,
+      name: null,
+      upiId: null,
+      mobile: "9876543210",
+    });
+    expect(text).toContain("GPay / PhonePe / Paytm: 98765 43210");
+    expect(text).not.toContain("/pay?");
+  });
+
+  it("adds nothing when no payment details are saved", () => {
+    const text = statementMessage(statement, "November 2026", {
+      origin: ORIGIN,
+      name: null,
+      upiId: null,
+      mobile: null,
+    });
+    expect(text.endsWith("Total: ₹190.00")).toBe(true);
+  });
+});

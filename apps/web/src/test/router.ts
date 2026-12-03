@@ -9,4 +9,4 @@ export const router = {
   prefetch: vi.fn(),
 };
 
-export const navigation = { pathname: "/" };
+export const navigation = { pathname: "/", search: "" };

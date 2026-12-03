@@ -1,9 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, ErrorMessage, SelectField } from "@/components/ui";
 import { formatMoney, monthLabel, monthRange } from "@/lib/format";
-import { useFriends, useFriendStatement, useSetSharePaid, useSettleUp } from "@/lib/queries";
+import {
+  useFriends,
+  useFriendStatement,
+  useProfile,
+  useSetSharePaid,
+  useSettleUp,
+} from "@/lib/queries";
 import { shortDate, statementMessage, whatsappUrl } from "@/lib/split";
 import { useToday } from "@/lib/use-today";
 
@@ -33,6 +40,7 @@ export function SplitShare({ today: override }: { today?: string }) {
 
 function Share({ today }: { today: string }) {
   const friends = useFriends();
+  const me = useProfile();
   const [friendId, setFriendId] = useState("");
   const [period, setPeriod] = useState<Period>("this-month");
   const { from, to, label } = periodRange(period, today);
@@ -166,7 +174,14 @@ function Share({ today }: { today: string }) {
                 ) : (
                   <>
                     <a
-                      href={whatsappUrl(statementMessage(statement.data, label))}
+                      href={whatsappUrl(
+                        statementMessage(statement.data, label, {
+                          origin: window.location.origin,
+                          name: me.data?.display_name ?? null,
+                          upiId: me.data?.upi_id ?? null,
+                          mobile: me.data?.upi_mobile ?? null,
+                        }),
+                      )}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Send to ${statement.data.friend.name} on WhatsApp`}
@@ -175,6 +190,14 @@ function Share({ today }: { today: string }) {
                       <span aria-hidden>💬</span>
                       Send on WhatsApp
                     </a>
+                    {me.data && !me.data.upi_id && !me.data.upi_mobile && (
+                      <p className="text-center text-sm text-muted-foreground">
+                        <Link href="/settings" className="font-medium text-primary underline">
+                          Add your UPI ID
+                        </Link>{" "}
+                        so friends can pay you back in one tap.
+                      </p>
+                    )}
                     <Button
                       variant="ghost"
                       className="border border-border"
