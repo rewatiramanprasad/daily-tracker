@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { ProteinProgress } from "@/components/protein-progress";
-import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
+import { PlusIcon, ProteinIcon } from "@/components/icons";
+import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatGrams } from "@/lib/format";
 import { MEALS } from "@/lib/labels";
@@ -56,7 +57,7 @@ function Tracker({ date }: { date: string }) {
 
       {day.data.suggestions.length > 0 && (
         <Card>
-          <h2 className="mb-3 font-semibold">Suggestions for the rest of today</h2>
+          <CardHeader title="Suggestions for the rest of today" icon="✨" />
           <ul aria-label="Suggestions" className="flex flex-col gap-2">
             {day.data.suggestions.map((s) => (
               <li key={s.food.id} className="flex justify-between gap-4 text-sm">
@@ -79,7 +80,7 @@ function Tracker({ date }: { date: string }) {
       )}
 
       <Card>
-        <h2 className="mb-3 font-semibold">Eaten today</h2>
+        <CardHeader title="Eaten today" icon={<ProteinIcon />} />
         {day.data.logs.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
         ) : (
@@ -174,7 +175,7 @@ function LogFoodForm({
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">Log food</h2>
+      <CardHeader title="Log food" icon={<PlusIcon />} />
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
         <SelectField
           label="Food"
@@ -247,7 +248,7 @@ function QuickAdd({
     <Card>
       <section aria-labelledby="quick-add-title">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 id="quick-add-title" className="font-semibold">
+          <h2 id="quick-add-title" className="font-bold">
             Quick add
           </h2>
           <span className="text-sm text-muted-foreground">for {MEALS[meal].toLowerCase()}</span>
@@ -316,7 +317,7 @@ function FridgeCard({
     <Card>
       <section aria-labelledby="fridge-title">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 id="fridge-title" className="font-semibold">
+          <h2 id="fridge-title" className="font-bold">
             <span aria-hidden>🧊 </span>In my fridge
           </h2>
           <span className="text-sm text-muted-foreground">suggested first</span>

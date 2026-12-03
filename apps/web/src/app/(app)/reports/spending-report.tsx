@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Bar } from "@/components/bar";
 import { BudgetList } from "@/components/budget-list";
-import { Button, Card, ErrorMessage, cx } from "@/components/ui";
+import { CalendarIcon, ChartIcon, WalletIcon } from "@/components/icons";
+import { Button, Card, CardHeader, ErrorMessage, cx } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, monthLabel, monthName } from "@/lib/format";
 import { useBudgetStatus, useMonthlySummary, useYearlySummary } from "@/lib/queries";
@@ -91,7 +92,7 @@ function Report({ today }: { today: string }) {
           {view === "year" && yearly.data && <MonthBars months={yearly.data.by_month} />}
           {view === "month" && budgets.data && budgets.data.length > 0 && (
             <Card>
-              <h2 className="mb-3 font-semibold">Budgets</h2>
+              <CardHeader title="Budgets" icon={<ChartIcon />} tone="money" />
               <BudgetList budgets={budgets.data} />
             </Card>
           )}
@@ -116,7 +117,7 @@ function CategoryBreakdown({
   const max = Math.max(...categories.map((c) => Number(c.total)));
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">By category</h2>
+      <CardHeader title="By category" icon={<WalletIcon />} tone="money" />
       <ul aria-label="By category" className="flex flex-col gap-4">
         {categories.map((c) => (
           <li key={c.category_id} className="flex flex-col gap-1">
@@ -149,7 +150,7 @@ function MonthBars({ months }: { months: Schemas["MonthTotal"][] }) {
   const max = Math.max(...months.map((m) => Number(m.total)));
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">By month</h2>
+      <CardHeader title="By month" icon={<CalendarIcon />} tone="money" />
       <ul aria-label="By month" className="flex flex-col gap-2">
         {months.map((m) => (
           <li key={m.month} className="grid grid-cols-[3rem_1fr_7rem] items-center gap-3 text-sm">

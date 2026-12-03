@@ -143,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-haspopup="dialog"
               onClick={() => toggle("add")}
               className={cx(
-                "flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition",
+                "-mt-6 flex size-14 items-center justify-center rounded-full bg-linear-to-br from-hero-from to-hero-to text-hero-foreground shadow-lg shadow-hero-from/30 ring-4 ring-background transition active:scale-95",
                 sheet === "add" && "rotate-45",
               )}
             >

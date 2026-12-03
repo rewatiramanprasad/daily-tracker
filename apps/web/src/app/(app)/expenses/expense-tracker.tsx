@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
+import { PlusIcon } from "@/components/icons";
+import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, friendlyDate, monthLabel, monthRange } from "@/lib/format";
 import { PAYMENT_MODES } from "@/lib/labels";
@@ -153,7 +154,7 @@ function AddExpenseForm({
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">Add expense</h2>
+      <CardHeader title="Add expense" icon={<PlusIcon />} tone="money" />
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
         <SelectField
           label="Category"
