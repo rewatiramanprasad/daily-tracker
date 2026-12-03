@@ -23,6 +23,8 @@ import {
 import { useToday } from "@/lib/use-today";
 
 const linkClass = "text-sm font-medium text-primary hover:underline";
+/** Card-header links: a full 44 px tap area on phones. */
+const actionClass = "-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary hover:underline";
 
 /** Waits for the browser's date (see useToday), then renders the page. */
 export function TodayDashboard({ today: override }: { today?: string }) {
@@ -62,7 +64,7 @@ function Dashboard({ today }: { today: string }) {
           title="Protein today"
           icon={<ProteinIcon />}
           action={
-            <Link href="/protein" className={linkClass}>
+            <Link href="/protein" className={actionClass}>
               Log food
             </Link>
           }
@@ -82,7 +84,7 @@ function Dashboard({ today }: { today: string }) {
           icon={<WalletIcon />}
           tone="money"
           action={
-            <Link href="/expenses" className={linkClass}>
+            <Link href="/expenses" className={actionClass}>
               Add expense
             </Link>
           }
@@ -229,7 +231,7 @@ function HabitsCard({ today }: { today: string }) {
           icon={<HabitIcon />}
           tone="habit"
           action={
-            <Link href="/habits" className={linkClass}>
+            <Link href="/habits" className={actionClass}>
               All habits
             </Link>
           }

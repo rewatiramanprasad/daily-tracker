@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4">
-          <Link href="/today" className="flex items-center gap-2 font-bold md:hidden">
+          <Link href="/today" className="flex min-h-11 items-center gap-2 font-display font-extrabold md:hidden">
             <Logo size={28} decorative />
             Daily Tracker
           </Link>

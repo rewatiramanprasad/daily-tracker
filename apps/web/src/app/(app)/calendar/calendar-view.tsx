@@ -55,7 +55,7 @@ function Calendar({ today }: { today: string }) {
             aria-selected={view === v}
             onClick={() => setView(v)}
             className={cx(
-              "min-h-10 rounded-lg px-4 text-sm font-medium",
+              "min-h-11 rounded-lg px-5 text-sm font-semibold",
               view === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
             )}
           >
@@ -209,7 +209,7 @@ function DayCell({
       aria-current={isToday ? "date" : undefined}
       aria-label={describeDay(iso, day, target, status)}
       className={cx(
-        "flex aspect-square w-full flex-col items-center justify-start gap-0.5 rounded-lg border border-border p-1 text-sm transition disabled:opacity-40",
+        "flex aspect-square min-h-11 w-full flex-col items-center justify-start gap-0.5 rounded-lg border border-border p-1 text-sm transition disabled:opacity-40",
         STATUS_STYLE[status],
         isToday && "ring-2 ring-foreground ring-offset-1 ring-offset-card",
       )}

@@ -50,7 +50,7 @@ function Report({ today }: { today: string }) {
             aria-selected={view === v}
             onClick={() => setView(v)}
             className={cx(
-              "rounded-lg px-4 py-2 text-sm font-medium",
+              "min-h-11 rounded-xl px-5 text-sm font-semibold",
               view === v
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted",
