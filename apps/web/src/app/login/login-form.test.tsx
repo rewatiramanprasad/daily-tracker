@@ -8,7 +8,7 @@ const loggedOut = (o = {}) => fakeAuth({ email: null, ...o });
 
 async function fill(user: ReturnType<typeof renderWithProviders>["user"]) {
   await user.type(screen.getByLabelText(/email/i), "raman@test.dev");
-  await user.type(screen.getByLabelText(/password/i), "secret123");
+  await user.type(screen.getByLabelText("Password"), "secret123");
 }
 
 describe("LoginForm", () => {
@@ -54,10 +54,23 @@ describe("LoginForm", () => {
 
   it("requires a password of at least 6 characters", async () => {
     renderWithProviders(<LoginForm />, loggedOut());
-    const password = screen.getByLabelText(/password/i);
+    const password = screen.getByLabelText("Password");
     expect(password).toBeRequired();
     expect(password).toHaveAttribute("minLength", "6");
     expect(screen.getByLabelText(/email/i)).toHaveAttribute("type", "email");
+  });
+
+  it("can show and hide the password while typing it", async () => {
+    const { user } = renderWithProviders(<LoginForm />);
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("type", "password");
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await user.click(toggle);
+    expect(password).toHaveAttribute("type", "password");
   });
 
   it("sends an already logged-in user straight to today", async () => {
