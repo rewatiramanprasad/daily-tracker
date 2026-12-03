@@ -53,6 +53,13 @@ const PAIRS: [string, string, number][] = [
   // Today's gradient header: white text must read on both ends
   ["hero-foreground", "hero-from", 4.5],
   ["hero-foreground", "hero-to", 4.5],
+  // Page headers in each section's colour
+  ["hero-foreground", "hero-water-from", 4.5],
+  ["hero-foreground", "hero-water-to", 4.5],
+  ["hero-foreground", "hero-money-from", 4.5],
+  ["hero-foreground", "hero-money-to", 4.5],
+  ["hero-foreground", "hero-habit-from", 4.5],
+  ["hero-foreground", "hero-habit-to", 4.5],
   ["primary", "background", 3], // button shape against the page
   ["border-strong", "card", 3], // input outlines
 ];

@@ -51,6 +51,12 @@
   --hero-from: #047857;
   --hero-to: #0e7490;
   --hero-foreground: #ffffff;
+  --hero-water-from: #0369a1;
+  --hero-water-to: #1d4ed8;
+  --hero-money-from: #6d28d9;
+  --hero-money-to: #4338ca;
+  --hero-habit-from: #c2410c;
+  --hero-habit-to: #be123c;
 }
 
 .dark {
@@ -88,6 +94,12 @@
   --hero-from: #065f46;
   --hero-to: #155e75;
   --hero-foreground: #ffffff;
+  --hero-water-from: #075985;
+  --hero-water-to: #1e40af;
+  --hero-money-from: #5b21b6;
+  --hero-money-to: #3730a3;
+  --hero-habit-from: #9a3412;
+  --hero-habit-to: #9f1239;
 }
 
 @theme inline {
@@ -121,6 +133,12 @@
   --color-hero-from: var(--hero-from);
   --color-hero-to: var(--hero-to);
   --color-hero-foreground: var(--hero-foreground);
+  --color-hero-water-from: var(--hero-water-from);
+  --color-hero-water-to: var(--hero-water-to);
+  --color-hero-money-from: var(--hero-money-from);
+  --color-hero-money-to: var(--hero-money-to);
+  --color-hero-habit-from: var(--hero-habit-from);
+  --color-hero-habit-to: var(--hero-habit-to);
 
   /* Mukta: Latin + Devanagari (Hindi later), set up in layout.tsx */
   --font-sans: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
