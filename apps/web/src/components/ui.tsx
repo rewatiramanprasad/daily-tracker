@@ -77,3 +77,37 @@ export function ErrorMessage({ error }: { error: unknown }) {
     </p>
   );
 }
+
+const TONES = {
+  primary: "bg-primary-soft text-primary-soft-foreground",
+  water: "bg-water-soft text-water-soft-foreground",
+  money: "bg-money-soft text-money-soft-foreground",
+  habit: "bg-habit-soft text-habit-soft-foreground",
+} as const;
+
+/** Card heading with a coloured icon badge and an optional action link on the right. */
+export function CardHeader({
+  title,
+  icon,
+  tone = "primary",
+  id,
+  action,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  tone?: keyof typeof TONES;
+  id?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 id={id} className="flex items-center gap-2.5 font-bold">
+        <span aria-hidden className={cx("flex size-8 items-center justify-center rounded-xl [&_svg]:size-[18px]", TONES[tone])}>
+          {icon}
+        </span>
+        {title}
+      </h2>
+      {action}
+    </div>
+  );
+}

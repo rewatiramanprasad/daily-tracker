@@ -6,7 +6,8 @@ import { HabitRow } from "@/components/habit-row";
 import { OutfitCard } from "@/components/outfit-card";
 import { ProgressRing } from "@/components/progress-ring";
 import { ProteinProgress } from "@/components/protein-progress";
-import { Card, ErrorMessage } from "@/components/ui";
+import { HabitIcon, ProteinIcon, WalletIcon, ChartIcon } from "@/components/icons";
+import { Card, CardHeader, ErrorMessage } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
 import { nextAction } from "@/lib/next-action";
@@ -57,12 +58,15 @@ function Dashboard({ today }: { today: string }) {
       <HabitsCard today={today} />
 
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Protein today</h2>
-          <Link href="/protein" className={linkClass}>
-            Log food
-          </Link>
-        </div>
+        <CardHeader
+          title="Protein today"
+          icon={<ProteinIcon />}
+          action={
+            <Link href="/protein" className={linkClass}>
+              Log food
+            </Link>
+          }
+        />
         {protein.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : protein.isError ? (
@@ -73,16 +77,20 @@ function Dashboard({ today }: { today: string }) {
       </Card>
 
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Spending</h2>
-          <Link href="/expenses" className={linkClass}>
-            Add expense
-          </Link>
-        </div>
+        <CardHeader
+          title="Spending"
+          icon={<WalletIcon />}
+          tone="money"
+          action={
+            <Link href="/expenses" className={linkClass}>
+              Add expense
+            </Link>
+          }
+        />
         <dl className="grid grid-cols-2 gap-4">
           <div>
             <dt className="text-sm text-muted-foreground">Today</dt>
-            <dd className="text-2xl font-bold">
+            <dd className="font-display text-2xl font-extrabold">
               {spentToday.isPending ? (
                 "…"
               ) : spentToday.data?.length ? (
@@ -94,7 +102,7 @@ function Dashboard({ today }: { today: string }) {
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">This month</dt>
-            <dd className="text-2xl font-bold">
+            <dd className="font-display text-2xl font-extrabold">
               {thisMonth.data ? formatMoney(thisMonth.data.total) : "…"}
             </dd>
           </div>
@@ -102,7 +110,7 @@ function Dashboard({ today }: { today: string }) {
         <ErrorMessage error={spentToday.error ?? thisMonth.error} />
       </Card>
       <Card>
-        <h2 className="mb-3 font-semibold">Budgets this month</h2>
+        <CardHeader title="Budgets this month" icon={<ChartIcon />} tone="money" />
         {budgets.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : budgets.isError ? (
@@ -229,14 +237,17 @@ function HabitsCard({ today }: { today: string }) {
   return (
     <Card>
       <section aria-labelledby="today-habits-title">
-        <div className="flex items-center justify-between">
-          <h2 id="today-habits-title" className="font-semibold">
-            Habits
-          </h2>
-          <Link href="/habits" className={linkClass}>
-            All habits
-          </Link>
-        </div>
+        <CardHeader
+          id="today-habits-title"
+          title="Habits"
+          icon={<HabitIcon />}
+          tone="habit"
+          action={
+            <Link href="/habits" className={linkClass}>
+              All habits
+            </Link>
+          }
+        />
         {habits.isPending ? (
           <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
         ) : habits.isError ? (

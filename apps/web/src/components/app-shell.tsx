@@ -108,10 +108,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
+          {/* Desktop only: on phones, Log out lives under More. */}
           {user && (
-            <Button variant="ghost" className="hidden md:inline-flex" onClick={logOut}>
-              Log out
-            </Button>
+            <div className="hidden md:block">
+              <Button variant="ghost" onClick={logOut}>
+                Log out
+              </Button>
+            </div>
           )}
         </div>
       </header>
