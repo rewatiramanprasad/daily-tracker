@@ -617,8 +617,9 @@ export interface paths {
         put?: never;
         /**
          * Suggest
-         * @description For each payment: the category (and note) to start with, and whether it's already imported.
-         *     What you chose for this payee before wins; otherwise a guess for well-known names.
+         * @description For each payment: the category (and note) to start with, whether it's already imported,
+         *     and whether it looks like an expense you added another way. What you chose for this payee
+         *     before wins; otherwise a guess for well-known names.
          */
         post: operations["suggest_v1_imports_suggest_post"];
         delete?: never;
@@ -1346,6 +1347,23 @@ export interface components {
          * @enum {string}
          */
         PaymentMode: "upi" | "cash" | "card" | "netbanking" | "other";
+        /**
+         * PossibleDuplicate
+         * @description An expense on the same day for the same amount, added by hand or from another file.
+         */
+        PossibleDuplicate: {
+            /** Category */
+            category: string;
+            /**
+             * Expense Id
+             * Format: uuid
+             */
+            expense_id: string;
+            /** Note */
+            note: string | null;
+            /** Payee */
+            payee: string | null;
+        };
         /** ProfileOut */
         ProfileOut: {
             /** Currency */
@@ -1592,15 +1610,20 @@ export interface components {
         };
         /** SuggestItem */
         SuggestItem: {
+            /** Amount */
+            amount?: number | string | null;
             /** Payee */
             payee: string;
             /** Ref */
             ref: string;
+            /** Spent On */
+            spent_on?: string | null;
         };
         /** Suggestion */
         Suggestion: {
             /** Category Id */
             category_id: string | null;
+            duplicate?: components["schemas"]["PossibleDuplicate"] | null;
             /** Imported */
             imported: boolean;
             /** Note */
