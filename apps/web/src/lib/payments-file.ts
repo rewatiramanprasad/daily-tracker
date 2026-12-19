@@ -12,11 +12,18 @@ export type FilePayment = {
   amount: string; // "420.00"
 };
 
+/** For a GPay statement: its own totals next to what was read, so a mismatch shows. */
+export type StatementCheck = {
+  sent: { expected: string; read: string };
+  received: { expected: string; read: string };
+};
+
 export type ReadResult = {
   payments: FilePayment[];
   /** Money that came in (payee = who sent it), to match against friends paying you back. */
   received: FilePayment[];
   skipped: { received: number; failed: number };
+  check?: StatementCheck;
 };
 
 export function readPaymentsFile(fileName: string, text: string): ReadResult {
@@ -25,7 +32,7 @@ export function readPaymentsFile(fileName: string, text: string): ReadResult {
     return readActivityHtml(text);
   }
   if (name.endsWith(".csv")) return readCsv(text);
-  throw new Error("Choose an HTML or CSV file (from Google Takeout or your bank).");
+  throw new Error("Choose a GPay statement PDF, an HTML or CSV file (from Google Takeout or your bank).");
 }
 
 // ---------- shared helpers ----------
@@ -247,4 +254,62 @@ function readCsv(text: string): ReadResult {
     });
   }
   return out;
+}
+
+// ---------- GPay app statement (PDF, as text lines) ----------
+
+const STATEMENT_ROW =
+  /^(\d{1,2} [A-Za-z]{3},? \d{4})\s+(Paid to|Received from)\s+(.+?)\s+₹\s?([\d,]+(?:\.\d+)?)$/;
+const TIME_ROW = /^\d{1,2}:\d{2}\s?[AP]M\s*(.*?)\s*UPI Transaction ID:\s*(\d+)/i;
+const TOTALS = /₹\s?([\d,]+(?:\.\d+)?)\s+₹\s?([\d,]+(?:\.\d+)?)\s*$/;
+
+/** GPay → Profile → Statements: "Paid to X ₹20 / 05:49 PM UPI Transaction ID: …" rows. */
+export function readGpayStatement(lines: string[]): ReadResult {
+  const out: ReadResult = { payments: [], received: [], skipped: { received: 0, failed: 0 } };
+  let totals: [number, number] | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\s+/g, " ").trim();
+    if (!totals && /statement period/i.test(lines[i - 1] ?? "")) {
+      const t = line.match(TOTALS);
+      if (t) totals = [money(t[1]), money(t[2])];
+    }
+    const row = line.match(STATEMENT_ROW);
+    if (!row) continue;
+    const date = parseDate(row[1].replace(",", ""));
+    const amount = money(row[4]);
+    if (!date || !(amount > 0)) continue;
+    // The next line has the time, any wrapped end of the name, and the UPI transaction ID.
+    const next = (lines[i + 1] ?? "").replace(/\s+/g, " ").trim().match(TIME_ROW);
+    const payee = [row[3], next?.[1]].filter(Boolean).join(" ").trim();
+    const ref = `gp-${hash(next ? `upi:${next[2]}` : `${line}|${lines[i + 1] ?? ""}`)}`;
+    const payment = { ref, date, payee, amount: amount.toFixed(2) };
+    if (row[2] === "Received from") {
+      out.skipped.received++;
+      out.received.push(payment);
+    } else {
+      out.payments.push(payment);
+    }
+  }
+
+  if (!out.payments.length && !out.received.length) {
+    throw new Error("This PDF doesn't look like a GPay statement (GPay → Profile → Statements).");
+  }
+  if (totals) {
+    const sum = (ps: FilePayment[]) => ps.reduce((s, p) => s + Number(p.amount), 0).toFixed(2);
+    out.check = {
+      sent: { expected: totals[0].toFixed(2), read: sum(out.payments) },
+      received: { expected: totals[1].toFixed(2), read: sum(out.received) },
+    };
+  }
+  return out;
+}
+
+/** Any supported export: GPay statement PDF, Google Takeout HTML, or a CSV. */
+export async function readPaymentsUpload(file: File): Promise<ReadResult> {
+  if (file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf") {
+    const { pdfLines } = await import("./pdf-lines");
+    return readGpayStatement(await pdfLines(await file.arrayBuffer()));
+  }
+  return readPaymentsFile(file.name, await file.text());
 }

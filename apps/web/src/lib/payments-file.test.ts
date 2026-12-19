@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readPaymentsFile } from "./payments-file";
+import { readGpayStatement, readPaymentsFile } from "./payments-file";
 
 /** One entry the way Google Takeout's Google Pay "My Activity.html" writes it. */
 function activity(line: string, when: string, details = "Completed") {
@@ -139,5 +139,56 @@ describe("CSV exports", () => {
   it("explains files it cannot read", () => {
     expect(() => readPaymentsFile("x.csv", "foo,bar\n1,2")).toThrow(/date/i);
     expect(() => readPaymentsFile("photo.pdf", "%PDF-1.7")).toThrow(/html or csv/i);
+  });
+});
+
+describe("GPay app statement (PDF)", () => {
+  const lines = [
+    "Transaction statement",
+    "Transaction statement period  Sent  Received",
+    "01 November 2026 - 30 November 2026  ₹1,770  ₹150",
+    "Date & time  Transaction details  Amount",
+    "01 Nov, 2026  Paid to Test Shop  ₹20",
+    "05:49 PM  UPI Transaction ID: 111111111111",
+    "Paid by Test Bank 0001",
+    "02 Nov, 2026  Received from TEST FRIEND  ₹150",
+    "02:12 AM  UPI Transaction ID: 222222222222",
+    "Paid to Test Bank 0001",
+    "Page 1 of 2",
+    "14 Nov, 2026  Paid to Very Long Company Name Private  ₹1,250.50",
+    "09:00 AM  Limited  UPI Transaction ID: 333333333333",
+    "Paid by Test Bank 0001",
+    "15 Nov, 2026  Paid to DMRC  ₹499.50",
+    "10:00 AM  UPI Transaction ID: 444444444444",
+    "Paid by Test Bank 0001",
+  ];
+
+  it("reads payments made and money received", () => {
+    const out = readGpayStatement(lines);
+    expect(out.payments.map((p) => [p.date, p.payee, p.amount])).toEqual([
+      ["2026-11-01", "Test Shop", "20.00"],
+      ["2026-11-14", "Very Long Company Name Private Limited", "1250.50"],
+      ["2026-11-15", "DMRC", "499.50"],
+    ]);
+    expect(out.received.map((p) => [p.date, p.payee, p.amount])).toEqual([["2026-11-02", "TEST FRIEND", "150.00"]]);
+    expect(out.skipped).toEqual({ received: 1, failed: 0 });
+  });
+
+  it("uses the UPI transaction ID for a stable ref", () => {
+    const [a] = readGpayStatement(lines).payments;
+    const [b] = readGpayStatement([...lines].reverse().reverse()).payments;
+    expect(a.ref).toBe(b.ref);
+    expect(a.ref).toMatch(/^gp-[0-9a-f]{16}$/);
+    const moved = readGpayStatement(["Page 9", ...lines]).payments[0];
+    expect(moved.ref).toBe(a.ref);
+  });
+
+  it("checks its reading against the statement's own Sent total", () => {
+    const out = readGpayStatement(lines);
+    expect(out.check).toEqual({ sent: { expected: "1770.00", read: "1770.00" }, received: { expected: "150.00", read: "150.00" } });
+  });
+
+  it("explains a PDF that isn't a GPay statement", () => {
+    expect(() => readGpayStatement(["Invoice", "Total in INR ₹19,500.00"])).toThrow(/gpay statement/i);
   });
 });
