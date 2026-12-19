@@ -244,3 +244,13 @@ async def test_nothing_matches_once_paid(client, sent):
 async def test_received_matching_is_private(client, client_b, sent):
     await split(client, "Rahul", "300", "150")
     assert await received(client_b, money_in("r1", "Rahul", "150.00")) == []
+
+
+async def test_a_push_failure_never_blocks_the_claim(client_b, connected, _app):
+    async def broken(sub, payload: dict) -> bool:
+        raise RuntimeError("VAPID key missing")
+
+    _app.dependency_overrides[get_sender] = lambda: broken
+    res = await claim(client_b, "Raman")
+    assert res.status_code == 200
+    assert res.json()["claim"]["by"] == "me"

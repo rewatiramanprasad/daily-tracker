@@ -1,6 +1,7 @@
 """Friends you split expenses with: what each owes, statements, and marking shares paid."""
 
 import hashlib
+import logging
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -40,6 +41,7 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/v1", tags=["friends"])
+log = logging.getLogger(__name__)
 
 ZERO = Decimal("0.00")
 INVITE_DAYS = 14
@@ -458,12 +460,16 @@ async def _between(
 
 
 async def _notify(session: SessionDep, send, user_id: uuid.UUID, payload: dict) -> None:
+    """Best effort: a push that can't be sent never blocks the payment flow."""
     subs = (
         await session.exec(select(PushSubscription).where(PushSubscription.user_id == user_id))
     ).all()
     for sub in subs:
-        if not await send(sub, payload):
-            await session.delete(sub)
+        try:
+            if not await send(sub, payload):
+                await session.delete(sub)
+        except Exception:  # e.g. VAPID keys not set up yet
+            log.warning("push to %s failed", user_id, exc_info=True)
 
 
 def _rupees(amount: Decimal) -> str:
