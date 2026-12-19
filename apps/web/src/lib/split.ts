@@ -37,7 +37,7 @@ export function statementMessage(
   period: string,
   payee?: Payee,
 ): string {
-  const lines = s.items.filter((i) => !i.paid).map(
+  const lines = s.items.filter((i) => !i.paid && i.direction !== "i_owe").map(
     (i) =>
       `• ${shortDate(i.spent_on)} · ${i.category}${i.note ? ` (${i.note})` : ""}: ` +
       `${formatMoney(i.share)} of ${formatMoney(i.total)}`,

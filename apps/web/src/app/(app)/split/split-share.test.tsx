@@ -26,6 +26,7 @@ function statement(f = FRIENDS[1]): Schemas["FriendStatement"] {
         total: "300.00",
         share: "150.00",
         paid: false,
+        direction: "they_owe",
       },
       {
         split_id: "s-2",
@@ -36,10 +37,15 @@ function statement(f = FRIENDS[1]): Schemas["FriendStatement"] {
         total: "80.00",
         share: "40.00",
         paid: false,
+        direction: "they_owe",
       },
     ],
     total_share: "190.00",
     total_paid: "0.00",
+    i_owe: "0.00",
+    net: "190.00",
+    linked: false,
+    pay_to: null,
   };
 }
 

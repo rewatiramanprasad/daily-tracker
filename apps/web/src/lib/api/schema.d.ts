@@ -351,13 +351,53 @@ export interface paths {
         };
         /**
          * List Friends
-         * @description Everyone the user has split with, A–Z, with what each still owes.
-         *     The web app offers these names when typing, so they stay consistent.
+         * @description Everyone the user has split with, A–Z, with what each still owes (and, for friends who
+         *     joined, what you owe them). The web app offers these names when typing.
          */
         get: operations["list_friends_v1_friends_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Invite
+         * @description A one-time link for this friend (valid 14 days). A new link replaces the old one.
+         */
+        post: operations["create_invite_v1_friends__friend_id__invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect
+         * @description Stop sharing splits with a connected friend. Both keep their own history.
+         */
+        delete: operations["disconnect_v1_friends__friend_id__link_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -498,6 +538,47 @@ export interface paths {
          *     What you chose for this payee before wins; otherwise a guess for well-known names.
          */
         post: operations["suggest_v1_imports_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Invite
+         * @description Who is inviting you and what you owe them, before you accept.
+         */
+        get: operations["preview_invite_v1_invites__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invite
+         * @description Connect: the inviter's friend row now points at you, and you get one pointing back
+         *     (a friend you already track for them, or a new one with their name).
+         */
+        post: operations["accept_invite_v1_invites__token__accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -661,6 +742,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptIn */
+        AcceptIn: {
+            /** Friend Id */
+            friend_id?: string | null;
+        };
         /** BudgetIn */
         BudgetIn: {
             /** Amount */
@@ -907,8 +993,24 @@ export interface components {
         /** FriendStatement */
         FriendStatement: {
             friend: components["schemas"]["FriendOut"];
+            /**
+             * I Owe
+             * @default 0.00
+             */
+            i_owe: string;
             /** Items */
             items: components["schemas"]["StatementItem"][];
+            /**
+             * Linked
+             * @default false
+             */
+            linked: boolean;
+            /**
+             * Net
+             * @default 0.00
+             */
+            net: string;
+            pay_to?: components["schemas"]["PayTo"] | null;
             /** Total Paid */
             total_paid: string;
             /** Total Share */
@@ -917,10 +1019,20 @@ export interface components {
         /** FriendSummary */
         FriendSummary: {
             /**
+             * I Owe
+             * @default 0.00
+             */
+            i_owe: string;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Linked
+             * @default false
+             */
+            linked: boolean;
             /** Name */
             name: string;
             /** Owes */
@@ -1046,6 +1158,25 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
+        /** InviteOut */
+        InviteOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
+        /** InvitePreview */
+        InvitePreview: {
+            /** Friend Name */
+            friend_name: string;
+            /** Inviter Name */
+            inviter_name: string;
+            /** You Owe */
+            you_owe: string;
+        };
         /**
          * Meal
          * @enum {string}
@@ -1094,6 +1225,15 @@ export interface components {
         PaidIn: {
             /** Paid */
             paid: boolean;
+        };
+        /** PayTo */
+        PayTo: {
+            /** Name */
+            name: string;
+            /** Upi Id */
+            upi_id: string | null;
+            /** Upi Mobile */
+            upi_mobile: string | null;
         };
         /**
          * PaymentMode
@@ -1246,6 +1386,12 @@ export interface components {
         StatementItem: {
             /** Category */
             category: string;
+            /**
+             * Direction
+             * @default they_owe
+             * @enum {string}
+             */
+            direction: "they_owe" | "i_owe";
             /**
              * Expense Id
              * Format: uuid
@@ -2045,6 +2191,66 @@ export interface operations {
             };
         };
     };
+    create_invite_v1_friends__friend_id__invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_v1_friends__friend_id__link_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     settle_up_v1_friends__friend_id__settle_post: {
         parameters: {
             query: {
@@ -2330,6 +2536,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Suggestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invite_v1_invites__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invite_v1_invites__token__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendSummary"];
                 };
             };
             /** @description Validation Error */

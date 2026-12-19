@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AcceptIn": {
+        "properties": {
+          "friend_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Friend Id"
+          }
+        },
+        "title": "AcceptIn",
+        "type": "object"
+      },
       "BudgetIn": {
         "properties": {
           "amount": {
@@ -612,12 +630,37 @@
           "friend": {
             "$ref": "#/components/schemas/FriendOut"
           },
+          "i_owe": {
+            "default": "0.00",
+            "title": "I Owe",
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/StatementItem"
             },
             "title": "Items",
             "type": "array"
+          },
+          "linked": {
+            "default": false,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "net": {
+            "default": "0.00",
+            "title": "Net",
+            "type": "string"
+          },
+          "pay_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayTo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total_paid": {
             "title": "Total Paid",
@@ -639,10 +682,20 @@
       },
       "FriendSummary": {
         "properties": {
+          "i_owe": {
+            "default": "0.00",
+            "title": "I Owe",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "linked": {
+            "default": false,
+            "title": "Linked",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -1020,6 +1073,48 @@
         "title": "ImportOut",
         "type": "object"
       },
+      "InviteOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "InviteOut",
+        "type": "object"
+      },
+      "InvitePreview": {
+        "properties": {
+          "friend_name": {
+            "title": "Friend Name",
+            "type": "string"
+          },
+          "inviter_name": {
+            "title": "Inviter Name",
+            "type": "string"
+          },
+          "you_owe": {
+            "title": "You Owe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inviter_name",
+          "friend_name",
+          "you_owe"
+        ],
+        "title": "InvitePreview",
+        "type": "object"
+      },
       "Meal": {
         "enum": [
           "breakfast",
@@ -1161,6 +1256,43 @@
           "paid"
         ],
         "title": "PaidIn",
+        "type": "object"
+      },
+      "PayTo": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "upi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id"
+          },
+          "upi_mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Mobile"
+          }
+        },
+        "required": [
+          "name",
+          "upi_id",
+          "upi_mobile"
+        ],
+        "title": "PayTo",
         "type": "object"
       },
       "PaymentMode": {
@@ -1666,6 +1798,15 @@
         "properties": {
           "category": {
             "title": "Category",
+            "type": "string"
+          },
+          "direction": {
+            "default": "they_owe",
+            "enum": [
+              "they_owe",
+              "i_owe"
+            ],
+            "title": "Direction",
             "type": "string"
           },
           "expense_id": {
@@ -3042,7 +3183,7 @@
     },
     "/v1/friends": {
       "get": {
-        "description": "Everyone the user has split with, A\u2013Z, with what each still owes.\nThe web app offers these names when typing, so they stay consistent.",
+        "description": "Everyone the user has split with, A\u2013Z, with what each still owes (and, for friends who\njoined, what you owe them). The web app offers these names when typing.",
         "operationId": "list_friends_v1_friends_get",
         "responses": {
           "200": {
@@ -3066,6 +3207,97 @@
           }
         ],
         "summary": "List Friends",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
+    "/v1/friends/{friend_id}/invite": {
+      "post": {
+        "description": "A one-time link for this friend (valid 14 days). A new link replaces the old one.",
+        "operationId": "create_invite_v1_friends__friend_id__invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Invite",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
+    "/v1/friends/{friend_id}/link": {
+      "delete": {
+        "description": "Stop sharing splits with a connected friend. Both keep their own history.",
+        "operationId": "disconnect_v1_friends__friend_id__link_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Disconnect",
         "tags": [
           "friends"
         ]
@@ -3567,6 +3799,112 @@
         "summary": "Suggest",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/v1/invites/{token}": {
+      "get": {
+        "description": "Who is inviting you and what you owe them, before you accept.",
+        "operationId": "preview_invite_v1_invites__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Invite",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
+    "/v1/invites/{token}/accept": {
+      "post": {
+        "description": "Connect: the inviter's friend row now points at you, and you get one pointing back\n(a friend you already track for them, or a new one with their name).",
+        "operationId": "accept_invite_v1_invites__token__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Invite",
+        "tags": [
+          "friends"
         ]
       }
     },

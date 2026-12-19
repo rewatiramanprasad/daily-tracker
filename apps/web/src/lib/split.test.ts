@@ -36,6 +36,7 @@ const statement: Schemas["FriendStatement"] = {
       total: "300.00",
       share: "150.00",
       paid: false,
+      direction: "they_owe",
     },
     {
       split_id: "s-2",
@@ -46,10 +47,15 @@ const statement: Schemas["FriendStatement"] = {
       total: "80.00",
       share: "40.00",
       paid: false,
+      direction: "they_owe",
     },
   ],
   total_share: "190.00",
   total_paid: "0.00",
+  i_owe: "0.00",
+  net: "190.00",
+  linked: false,
+  pay_to: null,
 };
 
 describe("statementMessage", () => {
@@ -65,6 +71,23 @@ describe("statementMessage", () => {
         "Total: ₹190.00",
       ].join("\n"),
     );
+  });
+});
+
+describe("statementMessage with a connected friend", () => {
+  it("only asks for what they owe, not what I owe them", () => {
+    const mixed: Schemas["FriendStatement"] = {
+      ...statement,
+      items: [
+        statement.items[0],
+        { ...statement.items[1], split_id: "s-3", direction: "i_owe", category: "Travel › Cab" },
+      ],
+      total_share: "150.00",
+    };
+    const text = statementMessage(mixed, "November 2026");
+    expect(text).toContain("Food › Lunch");
+    expect(text).not.toContain("Travel › Cab");
+    expect(text).toContain("Total: ₹150.00");
   });
 });
 
