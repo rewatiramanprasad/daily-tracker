@@ -54,6 +54,10 @@ describe("page heroes", () => {
     expect(await within(list).findByText("₹190")).toBeInTheDocument();
     expect(await within(list).findByText("₹6,820")).toBeInTheDocument();
     expect(list).toHaveTextContent("Rent");
+    expect(screen.getByRole("link", { name: /import from gpay/i })).toHaveAttribute(
+      "href",
+      "/expenses/import",
+    );
   });
 
   it("Habits: water, habits done and the best current streak", async () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { UploadIcon } from "@/components/icons";
 import { PageHero, type HeroStat } from "@/components/page-hero";
 import { formatGrams, formatRupees, monthLabel } from "@/lib/format";
 import { DIETS, signName } from "@/lib/labels";
@@ -64,7 +66,17 @@ export const ExpensesHero = withToday(function ExpensesHero({ today }) {
     { label: "This month", emoji: "🗓️", value: summary ? formatRupees(summary.total) : DOTS },
     { label: "Top category", emoji: "🏷️", value: summary ? (top?.name ?? "–") : DOTS },
   ];
-  return <PageHero title="Expenses" tone="money" subtitle="Every rupee, in its place." stats={stats} />;
+  return (
+    <PageHero title="Expenses" tone="money" subtitle="Every rupee, in its place." stats={stats}>
+      <Link
+        href="/expenses/import"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/15 px-4 text-sm font-semibold text-hero-foreground ring-1 ring-white/25 backdrop-blur-sm hover:bg-white/25"
+      >
+        <UploadIcon className="size-5" />
+        Import from GPay
+      </Link>
+    </PageHero>
+  );
 });
 
 export const HabitsHero = withToday(function HabitsHero({ today }) {
