@@ -1,0 +1,218 @@
+/**
+ * Reads payments out of an exported file, entirely in the browser (the file is never uploaded):
+ * - Google Takeout → Google Pay → "My Activity.html"
+ * - a CSV from a bank or payments app (debit/credit columns, or one signed amount)
+ */
+
+export type FilePayment = {
+  /** Stable id for this payment, so importing the same file twice adds nothing. */
+  ref: string;
+  date: string; // YYYY-MM-DD
+  payee: string;
+  amount: string; // "420.00"
+};
+
+export type ReadResult = {
+  payments: FilePayment[];
+  skipped: { received: number; failed: number };
+};
+
+export function readPaymentsFile(fileName: string, text: string): ReadResult {
+  const name = fileName.toLowerCase();
+  if (name.endsWith(".html") || name.endsWith(".htm") || /^\s*</.test(text)) {
+    return readActivityHtml(text);
+  }
+  if (name.endsWith(".csv")) return readCsv(text);
+  throw new Error("Choose an HTML or CSV file (from Google Takeout or your bank).");
+}
+
+// ---------- shared helpers ----------
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function iso(y: number, m: number, d: number): string | null {
+  if (y < 100) y += 2000;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${y}-${pad(m)}-${pad(d)}`;
+}
+
+/** "14 Dec 2026", "Dec 14, 2026", "14-Dec-2026", "2026-12-14", "14/12/2026" (Indian day first). */
+export function parseDate(raw: string): string | null {
+  const s = raw.trim().toLowerCase();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return iso(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
+  if (m) return iso(+m[3], +m[2], +m[1]);
+  m = s.match(/^(\d{1,2})[\s-]+([a-z]{3})[a-z]*[\s,-]+(\d{2,4})/);
+  if (m && MONTHS.includes(m[2])) return iso(+m[3], MONTHS.indexOf(m[2]) + 1, +m[1]);
+  m = s.match(/^([a-z]{3})[a-z]*\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m && MONTHS.includes(m[1])) return iso(+m[3], MONTHS.indexOf(m[1]) + 1, +m[2]);
+  return null;
+}
+
+/** "₹1,250.5" → 1250.5; NaN when it isn't a number. */
+function money(raw: string): number {
+  const cleaned = raw.replace(/[₹,\s]|rs\.?|inr/gi, "");
+  return cleaned ? Number(cleaned) : NaN;
+}
+
+/** A 64-bit FNV-1a hash as 16 hex characters: short, stable, and doesn't reveal the payment. */
+function hash(text: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193 ^ text.length;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+
+/** The same payment always gets the same ref; `seen` keeps true repeats in one file apart. */
+function refFor(source: string, seen: Map<string, number>): string {
+  const n = seen.get(source) ?? 0;
+  seen.set(source, n + 1);
+  return `gp-${hash(n ? `${source}#${n}` : source)}`;
+}
+
+// ---------- Google Pay "My Activity.html" ----------
+
+const ACTIVITY = /^(paid|sent|received)\s+₹\s*([\d,]+(?:\.\d+)?)(?:\s+(?:to|from)\s+(.+?))?(?:\s+using\s+.*)?$/i;
+
+function readActivityHtml(html: string): ReadResult {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const out: ReadResult = { payments: [], skipped: { received: 0, failed: 0 } };
+  const seen = new Map<string, number>();
+
+  for (const cell of doc.querySelectorAll(".outer-cell")) {
+    const body = cell.querySelector(".content-cell");
+    if (!body) continue;
+    const lines = textLines(body);
+    const match = lines[0]?.match(ACTIVITY);
+    const date = lines[1] ? parseDate(lines[1]) : null;
+    if (!match || !date) continue;
+
+    const details = (cell.querySelector(".mdl-typography--caption")?.textContent ?? "").toLowerCase();
+    if (/failed|declined|cancelled|pending/.test(details)) {
+      out.skipped.failed++;
+      continue;
+    }
+    if (match[1].toLowerCase() === "received") {
+      out.skipped.received++;
+      continue;
+    }
+    const amount = money(match[2]);
+    if (!(amount > 0)) continue;
+    out.payments.push({
+      ref: refFor(`${lines[0]}|${lines[1]}`, seen),
+      date,
+      payee: (match[3] ?? "Someone").trim(),
+      amount: amount.toFixed(2),
+    });
+  }
+  return out;
+}
+
+/** The text of an element split at <br>s, trimmed, without empty lines. */
+function textLines(el: Element): string[] {
+  const lines: string[] = [""];
+  for (const node of el.childNodes) {
+    if (node.nodeName === "BR") lines.push("");
+    else lines[lines.length - 1] += node.textContent ?? "";
+  }
+  return lines.map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+// ---------- CSV ----------
+
+/** Splits CSV text into rows, handling "quoted, values" and "" escapes. */
+function csvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows.filter((r) => r.some((v) => v.trim()));
+}
+
+function column(header: string[], ...names: RegExp[]): number {
+  for (const re of names) {
+    const i = header.findIndex((h) => re.test(h));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+/** "UPI-SHARMA KIRANA-sharma@okaxis-…" → "SHARMA KIRANA". */
+function cleanPayee(raw: string): string {
+  const s = raw.trim();
+  const upi = s.match(/^upi[/-]([^/-]+)/i);
+  return (upi ? upi[1] : s).trim() || "Someone";
+}
+
+function readCsv(text: string): ReadResult {
+  const [header, ...rows] = csvRows(text.replace(/^\uFEFF/, ""));
+  const h = (header ?? []).map((x) => x.trim().toLowerCase());
+  const dateCol = column(h, /date/);
+  const payeeCol = column(h, /payee|merchant|paid to|^to$|name/, /narration|description|particulars|details|remarks/);
+  const debitCol = column(h, /debit|withdrawal|dr\b/);
+  const creditCol = column(h, /credit|deposit|cr\b/);
+  const amountCol = column(h, /amount/);
+  const typeCol = column(h, /^type$|dr\/cr|cr\/dr|transaction type/);
+  if (dateCol < 0 || payeeCol < 0 || (debitCol < 0 && amountCol < 0)) {
+    throw new Error("This CSV needs a date, a payee/description and an amount column.");
+  }
+
+  const out: ReadResult = { payments: [], skipped: { received: 0, failed: 0 } };
+  const seen = new Map<string, number>();
+  for (const r of rows) {
+    const date = parseDate(r[dateCol] ?? "");
+    if (!date) continue;
+    let amount: number;
+    if (debitCol >= 0) {
+      amount = money(r[debitCol] ?? "");
+      if (!(amount > 0)) {
+        if (creditCol >= 0 && money(r[creditCol] ?? "") > 0) out.skipped.received++;
+        continue;
+      }
+    } else {
+      amount = money(r[amountCol] ?? "");
+      const type = typeCol >= 0 ? (r[typeCol] ?? "").trim().toLowerCase() : "";
+      const incoming = type ? /^(cr|credit|received)/.test(type) : amount > 0;
+      if (incoming) {
+        out.skipped.received++;
+        continue;
+      }
+      amount = Math.abs(amount);
+      if (!(amount > 0)) continue;
+    }
+    out.payments.push({
+      ref: refFor(r.join("|"), seen),
+      date,
+      payee: cleanPayee(r[payeeCol] ?? ""),
+      amount: amount.toFixed(2),
+    });
+  }
+  return out;
+}
