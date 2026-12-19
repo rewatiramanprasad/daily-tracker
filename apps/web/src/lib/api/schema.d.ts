@@ -462,6 +462,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Payments
+         * @description Add the picked payments as expenses (skipping ones already imported) and remember
+         *     each payee's category and note for next time. All or nothing.
+         */
+        post: operations["import_payments_v1_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest
+         * @description For each payment: the category (and note) to start with, and whether it's already imported.
+         *     What you chose for this payee before wins; otherwise a guess for well-known names.
+         */
+        post: operations["suggest_v1_imports_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -775,6 +817,8 @@ export interface components {
             id: string;
             /** Note */
             note?: string | null;
+            /** Payee */
+            payee?: string | null;
             /** @default upi */
             payment_mode: components["schemas"]["PaymentMode"];
             /**
@@ -961,6 +1005,46 @@ export interface components {
             target?: number | null;
             /** Unit */
             unit?: string | null;
+        };
+        /** ImportIn */
+        ImportIn: {
+            /** Items */
+            items: components["schemas"]["ImportItem"][];
+        };
+        /** ImportItem */
+        ImportItem: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Note */
+            note?: string | null;
+            /** Payee */
+            payee: string;
+            /** @default upi */
+            payment_mode: components["schemas"]["PaymentMode"];
+            /** Ref */
+            ref: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["SplitIn"][];
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** Created */
+            created: number;
+            /** Skipped */
+            skipped: number;
         };
         /**
          * Meal
@@ -1197,6 +1281,31 @@ export interface components {
             name: string;
             /** Total */
             total: string;
+        };
+        /** SuggestIn */
+        SuggestIn: {
+            /** Items */
+            items: components["schemas"]["SuggestItem"][];
+        };
+        /** SuggestItem */
+        SuggestItem: {
+            /** Payee */
+            payee: string;
+            /** Ref */
+            ref: string;
+        };
+        /** Suggestion */
+        Suggestion: {
+            /** Category Id */
+            category_id: string | null;
+            /** Imported */
+            imported: boolean;
+            /** Note */
+            note: string | null;
+            /** Ref */
+            ref: string;
+            /** Source */
+            source: ("remembered" | "guess") | null;
         };
         /** SuggestionOut */
         SuggestionOut: {
@@ -2155,6 +2264,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HabitDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_payments_v1_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_v1_imports_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"][];
                 };
             };
             /** @description Validation Error */

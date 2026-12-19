@@ -77,6 +77,8 @@ class Category(SQLModel, table=True):
 
 class Expense(SQLModel, table=True):
     __tablename__ = "expenses"
+    # One expense per imported payment, so uploading the same file twice adds nothing.
+    __table_args__ = (UniqueConstraint("user_id", "import_ref", name="uq_expenses_import_ref"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
@@ -85,7 +87,24 @@ class Expense(SQLModel, table=True):
     spent_on: date = Field(index=True)
     payment_mode: PaymentMode = Field(default=PaymentMode.upi, sa_type=String(20))
     note: str | None = Field(default=None, max_length=255)
+    # Set for payments imported from GPay / a bank export.
+    payee: str | None = Field(default=None, max_length=100)
+    import_ref: str | None = Field(default=None, max_length=64)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class PayeeMemory(SQLModel, table=True):
+    """What the user last chose for a payee, suggested next time they import a payment to it."""
+
+    __tablename__ = "payee_memory"
+    __table_args__ = (UniqueConstraint("user_id", "payee_key"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
+    payee_key: str = Field(max_length=100)
+    category_id: uuid.UUID = Field(foreign_key="categories.id", ondelete="CASCADE")
+    note: str | None = Field(default=None, max_length=255)
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 
 class Food(SQLModel, table=True):

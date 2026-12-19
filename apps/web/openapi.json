@@ -400,6 +400,17 @@
             ],
             "title": "Note"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          },
           "payment_mode": {
             "$ref": "#/components/schemas/PaymentMode",
             "default": "upi"
@@ -899,6 +910,114 @@
           }
         },
         "title": "HabitUpdate",
+        "type": "object"
+      },
+      "ImportIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportItem"
+            },
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ImportIn",
+        "type": "object"
+      },
+      "ImportItem": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "payee": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Payee",
+            "type": "string"
+          },
+          "payment_mode": {
+            "$ref": "#/components/schemas/PaymentMode",
+            "default": "upi"
+          },
+          "ref": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "spent_on": {
+            "format": "date",
+            "title": "Spent On",
+            "type": "string"
+          },
+          "splits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SplitIn"
+            },
+            "maxItems": 20,
+            "title": "Splits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category_id",
+          "amount",
+          "spent_on",
+          "ref",
+          "payee"
+        ],
+        "title": "ImportItem",
+        "type": "object"
+      },
+      "ImportOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "skipped"
+        ],
+        "title": "ImportOut",
         "type": "object"
       },
       "Meal": {
@@ -1623,6 +1742,104 @@
           "total"
         ],
         "title": "SubcategoryTotal",
+        "type": "object"
+      },
+      "SuggestIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestItem"
+            },
+            "maxItems": 300,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SuggestIn",
+        "type": "object"
+      },
+      "SuggestItem": {
+        "properties": {
+          "payee": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Payee",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "payee"
+        ],
+        "title": "SuggestItem",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remembered",
+                  "guess"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "ref",
+          "category_id",
+          "note",
+          "source",
+          "imported"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "SuggestionOut": {
@@ -3252,6 +3469,104 @@
         "summary": "Set Count",
         "tags": [
           "habits"
+        ]
+      }
+    },
+    "/v1/imports": {
+      "post": {
+        "description": "Add the picked payments as expenses (skipping ones already imported) and remember\neach payee's category and note for next time. All or nothing.",
+        "operationId": "import_payments_v1_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Payments",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/v1/imports/suggest": {
+      "post": {
+        "description": "For each payment: the category (and note) to start with, and whether it's already imported.\nWhat you chose for this payee before wins; otherwise a guess for well-known names.",
+        "operationId": "suggest_v1_imports_suggest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Suggestion"
+                  },
+                  "title": "Response Suggest V1 Imports Suggest Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Suggest",
+        "tags": [
+          "imports"
         ]
       }
     },

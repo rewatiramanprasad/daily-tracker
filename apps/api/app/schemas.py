@@ -2,6 +2,7 @@ import re
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -126,7 +127,45 @@ class ExpenseCreate(ExpenseBase):
 
 class ExpenseOut(ExpenseBase):
     id: uuid.UUID
+    payee: str | None = None
     splits: list[SplitOut] = []
+
+
+# ---------- importing payments (GPay / bank exports) ----------
+
+ImportRef = Annotated[str, Field(min_length=1, max_length=64)]
+PayeeName = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class SuggestItem(BaseModel):
+    ref: ImportRef
+    payee: PayeeName
+
+
+class SuggestIn(BaseModel):
+    items: list[SuggestItem] = Field(max_length=300)
+
+
+class Suggestion(BaseModel):
+    ref: str
+    category_id: uuid.UUID | None
+    note: str | None
+    source: Literal["remembered", "guess"] | None
+    imported: bool  # this payment is already an expense
+
+
+class ImportItem(ExpenseCreate):
+    ref: ImportRef
+    payee: PayeeName
+
+
+class ImportIn(BaseModel):
+    items: list[ImportItem] = Field(min_length=1, max_length=300)
+
+
+class ImportOut(BaseModel):
+    created: int
+    skipped: int  # already imported
 
 
 class FriendOut(BaseModel):
