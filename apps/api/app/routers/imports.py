@@ -3,17 +3,27 @@
 The file itself is read in the browser; only the payments the user picks are sent here.
 """
 
+import re
 import uuid
+from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, status
 from sqlmodel import col, select
 
 from app.auth import CurrentUser
 from app.db import SessionDep
-from app.models import Category, Expense, ExpenseSplit, PayeeMemory, utcnow
+from app.models import Category, Expense, ExpenseSplit, Friend, PayeeMemory, Profile, utcnow
 from app.routers.categories import get_owned_category
 from app.routers.expenses import friend_by_name
-from app.schemas import ImportIn, ImportOut, SuggestIn, Suggestion
+from app.schemas import (
+    ImportIn,
+    ImportOut,
+    ReceivedIn,
+    ReceivedMatch,
+    SuggestIn,
+    Suggestion,
+)
 from app.services.payees import keyword_category, payee_key
 
 router = APIRouter(prefix="/v1/imports", tags=["imports"])
@@ -124,3 +134,95 @@ async def import_payments(body: ImportIn, session: SessionDep, user: CurrentUser
         m.category_id, m.note, m.updated_at = i.category_id, i.note, utcnow()
     await session.commit()
     return ImportOut(created=created, skipped=skipped)
+
+
+# ---------- money received: match it to friends paying you back ----------
+
+ZERO = Decimal("0.00")
+
+
+def _words(name: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", name.casefold()))
+
+
+def _same_person(payer: str, names: list[str]) -> bool:
+    """ "ADARSH RAJ" is "Adarsh": every word of one name appears in the other."""
+    p = _words(payer)
+    return any((w := _words(n)) and (w <= p or p <= w) for n in names)
+
+
+@router.post("/received", response_model=list[ReceivedMatch])
+async def match_received(body: ReceivedIn, session: SessionDep, user: CurrentUser):
+    """For money received in an export: which friend it pays back, when the payer's name and
+    the amount match an "I've paid" claim, or exactly what they owed up to that day.
+    Each friend is matched at most once."""
+    friends = (await session.exec(select(Friend).where(Friend.user_id == user.id))).all()
+    if not friends:
+        return []
+    shares = (
+        await session.exec(
+            select(ExpenseSplit, Expense.spent_on)
+            .join(Expense, col(ExpenseSplit.expense_id) == Expense.id)
+            .where(
+                Expense.user_id == user.id,
+                col(ExpenseSplit.friend_id).in_([f.id for f in friends]),
+                col(ExpenseSplit.paid_at).is_(None),
+            )
+        )
+    ).all()
+    linked_names = {
+        p.id: p.display_name
+        for p in (
+            await session.exec(
+                select(Profile).where(
+                    col(Profile.id).in_([f.linked_user_id for f in friends if f.linked_user_id])
+                )
+            )
+        ).all()
+        if p.display_name
+    }
+
+    def owed_up_to(friend_id: uuid.UUID, day: date, claimed: bool) -> Decimal:
+        return sum(
+            (
+                s.amount
+                for s, spent_on in shares
+                if s.friend_id == friend_id
+                and spent_on <= day
+                and (s.claimed_at is not None) == claimed
+            ),
+            ZERO,
+        )
+
+    matched: set[uuid.UUID] = set()
+    out: list[ReceivedMatch] = []
+    for item in body.items:
+        for f in friends:
+            names = [f.name] + (
+                [linked_names[f.linked_user_id]] if f.linked_user_id in linked_names else []
+            )
+            if f.id in matched or not _same_person(item.payer, names):
+                continue
+            claimed = owed_up_to(f.id, item.date, claimed=True)
+            owed = claimed + owed_up_to(f.id, item.date, claimed=False)
+            kind = (
+                "claim"
+                if claimed and item.amount == claimed
+                else "owed"
+                if owed and item.amount == owed
+                else None
+            )
+            if kind:
+                matched.add(f.id)
+                out.append(
+                    ReceivedMatch(
+                        ref=item.ref,
+                        friend_id=f.id,
+                        friend_name=f.name,
+                        amount=item.amount,
+                        kind=kind,
+                        up_to=item.date,
+                    )
+                )
+                break
+    return out
