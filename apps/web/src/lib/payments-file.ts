@@ -39,13 +39,24 @@ function iso(y: number, m: number, d: number): string | null {
   return `${y}-${pad(m)}-${pad(d)}`;
 }
 
+const NUMERIC_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/;
+
+/** Indian files write the day first (14/12/2026). Only when some date can't be day-first
+ *  (12/14/2026) is the whole file read month first. */
+function isMonthFirst(dates: string[]): boolean {
+  return dates.some((d) => {
+    const m = d.trim().match(NUMERIC_DATE);
+    return !!m && +m[2] > 12;
+  });
+}
+
 /** "14 Dec 2026", "Dec 14, 2026", "14-Dec-2026", "2026-12-14", "14/12/2026" (Indian day first). */
-export function parseDate(raw: string): string | null {
+export function parseDate(raw: string, monthFirst = false): string | null {
   const s = raw.trim().toLowerCase();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return iso(+m[1], +m[2], +m[3]);
-  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
-  if (m) return iso(+m[3], +m[2], +m[1]);
+  m = s.match(NUMERIC_DATE);
+  if (m) return monthFirst ? iso(+m[3], +m[1], +m[2]) : iso(+m[3], +m[2], +m[1]);
   m = s.match(/^(\d{1,2})[\s-]+([a-z]{3})[a-z]*[\s,-]+(\d{2,4})/);
   if (m && MONTHS.includes(m[2])) return iso(+m[3], MONTHS.indexOf(m[2]) + 1, +m[1]);
   m = s.match(/^([a-z]{3})[a-z]*\s+(\d{1,2}),?\s+(\d{4})/);
@@ -156,9 +167,9 @@ function csvRows(text: string): string[][] {
   return rows.filter((r) => r.some((v) => v.trim()));
 }
 
-function column(header: string[], ...names: RegExp[]): number {
+function column(header: string[], names: RegExp[], skip: number[] = []): number {
   for (const re of names) {
-    const i = header.findIndex((h) => re.test(h));
+    const i = header.findIndex((h, j) => !skip.includes(j) && re.test(h));
     if (i >= 0) return i;
   }
   return -1;
@@ -174,20 +185,26 @@ function cleanPayee(raw: string): string {
 function readCsv(text: string): ReadResult {
   const [header, ...rows] = csvRows(text.replace(/^\uFEFF/, ""));
   const h = (header ?? []).map((x) => x.trim().toLowerCase());
-  const dateCol = column(h, /date/);
-  const payeeCol = column(h, /payee|merchant|paid to|^to$|name/, /narration|description|particulars|details|remarks/);
-  const debitCol = column(h, /debit|withdrawal|dr\b/);
-  const creditCol = column(h, /credit|deposit|cr\b/);
-  const amountCol = column(h, /amount/);
-  const typeCol = column(h, /^type$|dr\/cr|cr\/dr|transaction type/);
+  const dateCol = column(h, [/date/]);
+  const payeeCol = column(h, [
+    /payee|merchant|paid to|^to$|name/,
+    /narration|description|particulars|details|remarks/,
+  ]);
+  // A "Dr/Cr" or "Type" column says which way the money went; it is not a debit column.
+  const typeCol = column(h, [/^type$|dr\s*\/\s*cr|cr\s*\/\s*dr|transaction type/]);
+  const skip = typeCol >= 0 ? [typeCol] : [];
+  const debitCol = column(h, [/debit|withdrawal|^dr\.?$/], skip);
+  const creditCol = column(h, [/credit|deposit|^cr\.?$/], skip);
+  const amountCol = column(h, [/amount/], skip);
   if (dateCol < 0 || payeeCol < 0 || (debitCol < 0 && amountCol < 0)) {
     throw new Error("This CSV needs a date, a payee/description and an amount column.");
   }
 
   const out: ReadResult = { payments: [], received: [], skipped: { received: 0, failed: 0 } };
   const seen = new Map<string, number>();
+  const monthFirst = isMonthFirst(rows.map((r) => r[dateCol] ?? ""));
   for (const r of rows) {
-    const date = parseDate(r[dateCol] ?? "");
+    const date = parseDate(r[dateCol] ?? "", monthFirst);
     if (!date) continue;
     let amount: number;
     if (debitCol >= 0) {

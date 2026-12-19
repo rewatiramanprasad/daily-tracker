@@ -104,11 +104,15 @@ export const HabitsHero = withToday(function HabitsHero({ today }) {
 
 export function SplitHero() {
   const friends = useFriends().data;
-  const owed = (friends ?? []).reduce((sum, f) => sum + Number(f.owes), 0);
-  const owing = (friends ?? []).filter((f) => Number(f.owes) > 0).length;
+  // Net per friend: a friend who joined may owe you and be owed by you at the same time.
+  const nets = (friends ?? []).map((f) => Number(f.owes) - Number(f.i_owe ?? 0));
+  const owed = nets.filter((n) => n > 0).reduce((sum, n) => sum + n, 0);
+  const iOwe = nets.filter((n) => n < 0).reduce((sum, n) => sum - n, 0);
+  const owing = nets.filter((n) => n > 0).length;
   const stats: HeroStat[] = [
     { label: "Owed to you", emoji: "💰", value: friends ? formatRupees(owed) : DOTS },
     { label: "Friends who owe", emoji: "👥", value: friends ? `${owing} of ${friends.length}` : DOTS },
+    ...(iOwe > 0 ? [{ label: "You owe", emoji: "💸", value: formatRupees(iOwe) }] : []),
   ];
   return (
     <PageHero

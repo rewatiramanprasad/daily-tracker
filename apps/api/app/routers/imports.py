@@ -148,7 +148,7 @@ def _words(name: str) -> set[str]:
 def _same_person(payer: str, names: list[str]) -> bool:
     """ "ADARSH RAJ" is "Adarsh": every word of one name appears in the other."""
     p = _words(payer)
-    return any((w := _words(n)) and (w <= p or p <= w) for n in names)
+    return bool(p) and any((w := _words(n)) and (w <= p or p <= w) for n in names)
 
 
 @router.post("/received", response_model=list[ReceivedMatch])
@@ -194,6 +194,31 @@ async def match_received(body: ReceivedIn, session: SessionDep, user: CurrentUse
             ZERO,
         )
 
+    # For connected friends, a claim is for the net amount: minus what you owe them.
+    linked = {f.id: f.linked_user_id for f in friends if f.linked_user_id}
+    i_owe_claimed: dict[uuid.UUID, list[tuple[Decimal, date]]] = {}
+    if linked:
+        rows = (
+            await session.exec(
+                select(ExpenseSplit.amount, Expense.spent_on, Friend.user_id)
+                .join(Expense, col(ExpenseSplit.expense_id) == Expense.id)
+                .join(Friend, col(ExpenseSplit.friend_id) == Friend.id)
+                .where(
+                    Friend.linked_user_id == user.id,
+                    col(Friend.user_id).in_(list(linked.values())),
+                    col(Expense.user_id) == col(Friend.user_id),
+                    col(ExpenseSplit.paid_at).is_(None),
+                    col(ExpenseSplit.claimed_at).is_not(None),
+                )
+            )
+        ).all()
+        for amount, spent_on, other in rows:
+            i_owe_claimed.setdefault(other, []).append((amount, spent_on))
+
+    def i_owe_up_to(friend_id: uuid.UUID, day: date) -> Decimal:
+        other = linked.get(friend_id)
+        return sum((a for a, d in i_owe_claimed.get(other, []) if d <= day), ZERO)
+
     matched: set[uuid.UUID] = set()
     out: list[ReceivedMatch] = []
     for item in body.items:
@@ -203,11 +228,13 @@ async def match_received(body: ReceivedIn, session: SessionDep, user: CurrentUse
             )
             if f.id in matched or not _same_person(item.payer, names):
                 continue
-            claimed = owed_up_to(f.id, item.date, claimed=True)
-            owed = claimed + owed_up_to(f.id, item.date, claimed=False)
+            claimed = owed_up_to(f.id, item.date, claimed=True) - i_owe_up_to(f.id, item.date)
+            owed = owed_up_to(f.id, item.date, claimed=True) + owed_up_to(
+                f.id, item.date, claimed=False
+            )
             kind = (
                 "claim"
-                if claimed and item.amount == claimed
+                if claimed > 0 and item.amount == claimed
                 else "owed"
                 if owed and item.amount == owed
                 else None
