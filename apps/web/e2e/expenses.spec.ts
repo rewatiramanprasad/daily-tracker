@@ -40,14 +40,14 @@ test("split an expense and mark the friend's share paid", async ({ page, mockUse
   await page.getByPlaceholder("0").fill("900");
   await page.getByLabel("All categories").selectOption({ label: "Dinner" });
   await page.getByLabel(/Split with friends/).check();
-  await page.getByLabel("Friend's name").fill("Adarsh");
+  await page.getByLabel("Friend's name").fill("Perla");
   await page.getByRole("button", { name: "Add friend" }).click();
   await page.getByRole("button", { name: "Add expense" }).click();
 
-  await expect(page.getByRole("list", { name: "Expenses", exact: true })).toContainText("Adarsh owes ₹450.00");
+  await expect(page.getByRole("list", { name: "Expenses", exact: true })).toContainText("Perla owes ₹450.00");
 
   await page.goto("/split");
-  const owed = page.getByRole("list", { name: "What Adarsh owes" });
+  const owed = page.getByRole("list", { name: "What Perla owes" });
   await expect(owed).toContainText("Dinner");
   await expect(owed).toContainText("₹450.00");
 
