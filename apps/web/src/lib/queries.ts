@@ -157,6 +157,34 @@ export function useAddExpense() {
   });
 }
 
+/** Money received in an export that pays back a friend (by name and exact amount). */
+export function useMatchReceived() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async (items: Schemas["ReceivedItem"][]) =>
+      unwrap(await api.POST("/v1/imports/received", { body: { items } })),
+  });
+}
+
+/** Mark a matched repayment paid: confirm their claim, or settle what they owed up to that day. */
+export function useMarkRepaid() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: Schemas["ReceivedMatch"]) => {
+      const path = { friend_id: m.friend_id };
+      return m.kind === "claim"
+        ? unwrap(await api.POST("/v1/friends/{friend_id}/claim/confirm", { params: { path } }))
+        : unwrap(
+            await api.POST("/v1/friends/{friend_id}/settle", {
+              params: { path, query: { from: "2000-01-01", to: m.up_to } },
+            }),
+          );
+    },
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
 /** Starting category / note for each payment in an export, and which are already expenses. */
 export function useSuggestImports() {
   const api = useApi();
@@ -369,6 +397,37 @@ export function useDisconnectFriend() {
           params: { path: { friend_id: friendId } },
         }),
       ),
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
+/** "I've paid" a connected friend for what's owed in the period (they confirm it). */
+export function useClaimPaid() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { friendId: string; from: string; to: string; utr?: string }) =>
+      unwrap(
+        await api.POST("/v1/friends/{friend_id}/claim", {
+          params: { path: { friend_id: v.friendId }, query: { from: v.from, to: v.to } },
+          body: v.utr ? { utr: v.utr } : {},
+        }),
+      ),
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
+/** You got the money a friend says they paid (confirm), or you didn't (reject). */
+export function useAnswerClaim() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { friendId: string; confirm: boolean }) => {
+      const opts = { params: { path: { friend_id: v.friendId } } };
+      return v.confirm
+        ? unwrap(await api.POST("/v1/friends/{friend_id}/claim/confirm", opts))
+        : unwrap(await api.POST("/v1/friends/{friend_id}/claim/reject", opts));
+    },
     onSuccess: () => invalidateSplits(qc),
   });
 }

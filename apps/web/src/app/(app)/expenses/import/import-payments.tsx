@@ -10,7 +10,13 @@ import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/co
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, friendlyDate } from "@/lib/format";
 import { readPaymentsFile, type FilePayment } from "@/lib/payments-file";
-import { useCategories, useImportPayments, useSuggestImports } from "@/lib/queries";
+import {
+  useCategories,
+  useImportPayments,
+  useMarkRepaid,
+  useMatchReceived,
+  useSuggestImports,
+} from "@/lib/queries";
 import { useToday } from "@/lib/use-today";
 
 /** The API takes at most 300 payments per call. */
@@ -49,6 +55,8 @@ function Importer({ today }: { today: string }) {
   const notify = useNotify();
   const categories = useCategories();
   const suggest = useSuggestImports();
+  const matchReceived = useMatchReceived();
+  const [repaid, setRepaid] = useState<Schemas["ReceivedMatch"][]>([]);
   const save = useImportPayments();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -59,9 +67,16 @@ function Importer({ today }: { today: string }) {
     if (!file) return;
     setError(null);
     setRows(null);
+    setRepaid([]);
     setReading(true);
     try {
-      const { payments, skipped } = readPaymentsFile(file.name, await file.text());
+      const { payments, received, skipped } = readPaymentsFile(file.name, await file.text());
+      for (const part of chunks(received)) {
+        const found = await matchReceived.mutateAsync(
+          part.map(({ ref, payee, amount, date }) => ({ ref, payer: payee, amount, date })),
+        );
+        setRepaid((cur) => [...cur, ...found]);
+      }
       const suggestions = new Map<string, Schemas["Suggestion"]>();
       for (const part of chunks(payments)) {
         const res = await suggest.mutateAsync(part.map(({ ref, payee }) => ({ ref, payee })));
@@ -170,9 +185,11 @@ function Importer({ today }: { today: string }) {
           🔒 The file is read on this device. Only the payments you import are saved.
         </p>
         <div className="mt-3">
-          <ErrorMessage error={error ?? suggest.error} />
+          <ErrorMessage error={error ?? suggest.error ?? matchReceived.error} />
         </div>
       </Card>
+
+      {repaid.length > 0 && <Repaid matches={repaid} />}
 
       {rows && summary && (
         <Card>
@@ -277,5 +294,53 @@ function Importer({ today }: { today: string }) {
         </Card>
       )}
     </div>
+  );
+}
+
+/** Money received that matches what a friend owed: one tap marks it paid. */
+function Repaid({ matches }: { matches: Schemas["ReceivedMatch"][] }) {
+  return (
+    <Card>
+      <h2 className="mb-1 font-semibold">
+        <span aria-hidden>🎉 </span>Friends paying you back
+      </h2>
+      <p className="mb-3 text-sm text-muted-foreground">
+        These payments you received match what each friend owed.
+      </p>
+      <ul className="flex flex-col divide-y divide-border">
+        {matches.map((m) => (
+          <RepaidRow key={m.ref} match={m} />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function RepaidRow({ match: m }: { match: Schemas["ReceivedMatch"] }) {
+  const mark = useMarkRepaid();
+  const amount = formatMoney(m.amount);
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+      <span>
+        <span className="font-medium">
+          {m.friend_name} paid you {amount}
+        </span>
+        <span className="block text-muted-foreground">
+          {m.kind === "claim" ? "They said they paid, and it arrived" : "Matches what they owed"}
+        </span>
+      </span>
+      {mark.isSuccess ? (
+        <span className="font-medium text-success">Marked paid ✓</span>
+      ) : (
+        <Button
+          disabled={mark.isPending}
+          aria-label={`Mark ${m.friend_name}'s ${amount} as paid`}
+          onClick={() => mark.mutate(m)}
+        >
+          Mark as paid
+        </Button>
+      )}
+      <ErrorMessage error={mark.error} />
+    </li>
   );
 }

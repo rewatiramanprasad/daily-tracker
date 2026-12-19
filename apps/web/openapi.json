@@ -304,6 +304,58 @@
         "title": "CategoryTotal",
         "type": "object"
       },
+      "Claim": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "utr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utr"
+          }
+        },
+        "required": [
+          "amount",
+          "utr",
+          "by"
+        ],
+        "title": "Claim",
+        "type": "object"
+      },
+      "ClaimIn": {
+        "properties": {
+          "utr": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9]{6,30}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utr"
+          }
+        },
+        "title": "ClaimIn",
+        "type": "object"
+      },
       "ColourOut": {
         "properties": {
           "hex": {
@@ -627,6 +679,16 @@
       },
       "FriendStatement": {
         "properties": {
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "friend": {
             "$ref": "#/components/schemas/FriendOut"
           },
@@ -682,6 +744,11 @@
       },
       "FriendSummary": {
         "properties": {
+          "claim_pending": {
+            "default": false,
+            "title": "Claim Pending",
+            "type": "boolean"
+          },
           "i_owe": {
             "default": "0.00",
             "title": "I Owe",
@@ -1693,6 +1760,109 @@
         "title": "PushTestOut",
         "type": "object"
       },
+      "ReceivedIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReceivedItem"
+            },
+            "maxItems": 300,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReceivedIn",
+        "type": "object"
+      },
+      "ReceivedItem": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "payer": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Payer",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "payer",
+          "amount",
+          "date"
+        ],
+        "title": "ReceivedItem",
+        "type": "object"
+      },
+      "ReceivedMatch": {
+        "description": "Money received that pays back a friend: an \"I've paid\" claim, or what they owe.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "friend_id": {
+            "format": "uuid",
+            "title": "Friend Id",
+            "type": "string"
+          },
+          "friend_name": {
+            "title": "Friend Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "claim",
+              "owed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "up_to": {
+            "format": "date",
+            "title": "Up To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "friend_id",
+          "friend_name",
+          "amount",
+          "kind",
+          "up_to"
+        ],
+        "title": "ReceivedMatch",
+        "type": "object"
+      },
       "RecentFood": {
         "properties": {
           "food": {
@@ -1799,6 +1969,11 @@
           "category": {
             "title": "Category",
             "type": "string"
+          },
+          "claimed": {
+            "default": false,
+            "title": "Claimed",
+            "type": "boolean"
           },
           "direction": {
             "default": "they_owe",
@@ -3212,6 +3387,183 @@
         ]
       }
     },
+    "/v1/friends/{friend_id}/claim": {
+      "post": {
+        "description": "You paid a connected friend back (e.g. by UPI): mark what's owed between you in the\nperiod as waiting for them to confirm, and let them know.",
+        "operationId": "claim_paid_v1_friends__friend_id__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Claim Paid",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
+    "/v1/friends/{friend_id}/claim/confirm": {
+      "post": {
+        "description": "You got the money: every claimed share between you is now paid.",
+        "operationId": "confirm_claim_v1_friends__friend_id__claim_confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Claim",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
+    "/v1/friends/{friend_id}/claim/reject": {
+      "post": {
+        "description": "The money never arrived: back to owed, and the friend is told to check.",
+        "operationId": "reject_claim_v1_friends__friend_id__claim_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friend_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Friend Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendStatement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject Claim",
+        "tags": [
+          "friends"
+        ]
+      }
+    },
     "/v1/friends/{friend_id}/invite": {
       "post": {
         "description": "A one-time link for this friend (valid 14 days). A new link replaces the old one.",
@@ -3746,6 +4098,57 @@
           }
         ],
         "summary": "Import Payments",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/v1/imports/received": {
+      "post": {
+        "description": "For money received in an export: which friend it pays back, when the payer's name and\nthe amount match an \"I've paid\" claim, or exactly what they owed up to that day.\nEach friend is matched at most once.",
+        "operationId": "match_received_v1_imports_received_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceivedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReceivedMatch"
+                  },
+                  "title": "Response Match Received V1 Imports Received Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Match Received",
         "tags": [
           "imports"
         ]

@@ -1,6 +1,7 @@
 """Friends you split expenses with: what each owes, statements, and marking shares paid."""
 
 import hashlib
+import logging
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -13,10 +14,22 @@ from sqlmodel import col, select
 
 from app.auth import CurrentUser
 from app.db import SessionDep
-from app.models import Category, Expense, ExpenseSplit, Friend, FriendInvite, Profile, utcnow
+from app.models import (
+    Category,
+    Expense,
+    ExpenseSplit,
+    Friend,
+    FriendInvite,
+    Profile,
+    PushSubscription,
+    utcnow,
+)
+from app.push import SenderDep
 from app.routers.profile import get_or_create_profile
 from app.schemas import (
     AcceptIn,
+    Claim,
+    ClaimIn,
     FriendOut,
     FriendStatement,
     FriendSummary,
@@ -28,6 +41,7 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/v1", tags=["friends"])
+log = logging.getLogger(__name__)
 
 ZERO = Decimal("0.00")
 INVITE_DAYS = 14
@@ -72,6 +86,20 @@ async def _summaries(
         ).all()
     )
     i_owe = await _what_i_owe(session, user_id)
+    # Friends who said "I've paid" for shares on your expenses.
+    claimed = set(
+        (
+            await session.exec(
+                select(ExpenseSplit.friend_id)
+                .join(Friend, col(ExpenseSplit.friend_id) == Friend.id)
+                .where(
+                    Friend.user_id == user_id,
+                    col(ExpenseSplit.paid_at).is_(None),
+                    col(ExpenseSplit.claimed_at).is_not(None),
+                )
+            )
+        ).all()
+    )
     return [
         FriendSummary(
             id=f.id,
@@ -79,6 +107,7 @@ async def _summaries(
             owes=Decimal(owed.get(f.id, 0)).quantize(ZERO),
             i_owe=i_owe.get(f.linked_user_id, ZERO) if f.linked_user_id else ZERO,
             linked=f.linked_user_id is not None,
+            claim_pending=f.id in claimed,
         )
         for f in friends
     ]
@@ -146,6 +175,7 @@ async def _statement(
             share=split.amount,
             paid=split.paid_at is not None,
             direction=direction,
+            claimed=split.paid_at is None and split.claimed_at is not None,
         )
 
     items = [
@@ -176,6 +206,16 @@ async def _statement(
         return sum((i.share for i in items if i.direction == direction and not i.paid), ZERO)
 
     total_share, i_owe = unpaid("they_owe"), unpaid("i_owe")
+    claim = None
+    open_claims = [i for i in items if i.claimed]
+    if open_claims:
+        theirs_c = sum((i.share for i in open_claims if i.direction == "they_owe"), ZERO)
+        mine_c = sum((i.share for i in open_claims if i.direction == "i_owe"), ZERO)
+        claim = Claim(
+            amount=abs(theirs_c - mine_c),
+            utr=await _claim_utr(session, [i.split_id for i in open_claims]),
+            by="them" if theirs_c > mine_c else "me",
+        )
     return FriendStatement(
         friend=FriendOut(id=friend.id, name=friend.name),
         items=items,
@@ -185,6 +225,7 @@ async def _statement(
         net=total_share - i_owe,
         linked=friend.linked_user_id is not None,
         pay_to=pay_to,
+        claim=claim,
     )
 
 
@@ -239,7 +280,7 @@ async def set_paid(split_id: uuid.UUID, body: PaidIn, session: SessionDep, user:
     if body.paid and split.paid_at is None:
         split.paid_at = utcnow()
     elif not body.paid:
-        split.paid_at = None
+        split.paid_at = split.claimed_at = split.claim_utr = None
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -382,3 +423,170 @@ async def disconnect(friend_id: uuid.UUID, session: SessionDep, user: CurrentUse
             session.add(row)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- "I've paid": the friend who owes says so, the one who was paid confirms ----------
+
+
+async def _claim_utr(session: SessionDep, split_ids: list[uuid.UUID]) -> str | None:
+    rows = await session.exec(
+        select(ExpenseSplit.claim_utr).where(
+            col(ExpenseSplit.id).in_(split_ids), col(ExpenseSplit.claim_utr).is_not(None)
+        )
+    )
+    return rows.first()
+
+
+async def _between(
+    session: SessionDep, me: uuid.UUID, friend: Friend, start: date, end: date
+) -> tuple[list[ExpenseSplit], list[ExpenseSplit]]:
+    """Unpaid shares between you and a connected friend: (they owe you, you owe them)."""
+    if not friend.linked_user_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only for friends who joined the app")
+    theirs = (
+        await session.exec(
+            select(Friend.id).where(
+                Friend.user_id == friend.linked_user_id, Friend.linked_user_id == me
+            )
+        )
+    ).all()
+    they_owe = [s for s, _ in await _items(session, me, [friend.id], start, end) if not s.paid_at]
+    i_owe = [
+        s
+        for s, _ in await _items(session, friend.linked_user_id, list(theirs), start, end)
+        if not s.paid_at
+    ]
+    return they_owe, i_owe
+
+
+async def _notify(session: SessionDep, send, user_id: uuid.UUID, payload: dict) -> None:
+    """Best effort: a push that can't be sent never blocks the payment flow."""
+    subs = (
+        await session.exec(select(PushSubscription).where(PushSubscription.user_id == user_id))
+    ).all()
+    for sub in subs:
+        try:
+            if not await send(sub, payload):
+                await session.delete(sub)
+        except Exception:  # e.g. VAPID keys not set up yet
+            log.warning("push to %s failed", user_id, exc_info=True)
+
+
+def _rupees(amount: Decimal) -> str:
+    return f"₹{amount:,.2f}"
+
+
+async def _display_name(session: SessionDep, user_id: uuid.UUID, fallback: str) -> str:
+    p = await session.get(Profile, user_id)
+    return (p.display_name if p else None) or fallback
+
+
+@router.post("/friends/{friend_id}/claim", response_model=FriendStatement)
+async def claim_paid(
+    friend_id: uuid.UUID,
+    body: ClaimIn,
+    session: SessionDep,
+    user: CurrentUser,
+    send: SenderDep,
+    start: FromDate,
+    end: ToDate,
+):
+    """You paid a connected friend back (e.g. by UPI): mark what's owed between you in the
+    period as waiting for them to confirm, and let them know."""
+    friend = await _owned_friend(session, user.id, friend_id)
+    they_owe, i_owe = await _between(session, user.id, friend, start, end)
+    open_ = [s for s in they_owe + i_owe if not s.claimed_at]
+    amount = sum((s.amount for s in i_owe if not s.claimed_at), ZERO) - sum(
+        (s.amount for s in they_owe if not s.claimed_at), ZERO
+    )
+    if amount <= 0 or any(s.claimed_at for s in they_owe + i_owe):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing to pay, or already waiting")
+    now = utcnow()
+    for s in open_:
+        s.claimed_at, s.claim_utr = now, body.utr
+        session.add(s)
+    me = await _display_name(session, user.id, "Your friend")
+    ref = f"UPI ref {body.utr} · " if body.utr else ""
+    await _notify(
+        session,
+        send,
+        friend.linked_user_id,
+        {
+            "title": f"💸 {me} says they paid you {_rupees(amount)}",
+            "body": f"{ref}Tap to confirm you got it",
+            "url": "/split",
+            "tag": "claim",
+        },
+    )
+    await session.commit()
+    return await _statement(session, user.id, friend, start, end)
+
+
+async def _open_claim(
+    session: SessionDep, me: uuid.UUID, friend: Friend
+) -> tuple[list[ExpenseSplit], Decimal]:
+    """Claimed shares between you and this friend, when they're the one who claimed."""
+    far = date(2000, 1, 1), date(2100, 1, 1)
+    they_owe, i_owe = await _between(session, me, friend, *far)
+    claimed = [s for s in they_owe + i_owe if s.claimed_at]
+    amount = sum((s.amount for s in they_owe if s.claimed_at), ZERO) - sum(
+        (s.amount for s in i_owe if s.claimed_at), ZERO
+    )
+    if not claimed or amount <= 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, "No payment waiting for you to confirm")
+    return claimed, amount
+
+
+@router.post("/friends/{friend_id}/claim/confirm", response_model=FriendStatement)
+async def confirm_claim(
+    friend_id: uuid.UUID, session: SessionDep, user: CurrentUser, send: SenderDep
+):
+    """You got the money: every claimed share between you is now paid."""
+    friend = await _owned_friend(session, user.id, friend_id)
+    claimed, amount = await _open_claim(session, user.id, friend)
+    now = utcnow()
+    for s in claimed:
+        s.paid_at = now
+        session.add(s)
+    me = await _display_name(session, user.id, "Your friend")
+    await _notify(
+        session,
+        send,
+        friend.linked_user_id,
+        {
+            "title": f"✅ {me} got your {_rupees(amount)}",
+            "body": "All settled. Thanks for paying back!",
+            "url": "/split",
+            "tag": "claim",
+        },
+    )
+    await session.commit()
+    today = utcnow().date()
+    return await _statement(session, user.id, friend, date(2000, 1, 1), today)
+
+
+@router.post("/friends/{friend_id}/claim/reject", response_model=FriendStatement)
+async def reject_claim(
+    friend_id: uuid.UUID, session: SessionDep, user: CurrentUser, send: SenderDep
+):
+    """The money never arrived: back to owed, and the friend is told to check."""
+    friend = await _owned_friend(session, user.id, friend_id)
+    claimed, amount = await _open_claim(session, user.id, friend)
+    for s in claimed:
+        s.claimed_at = s.claim_utr = None
+        session.add(s)
+    me = await _display_name(session, user.id, "Your friend")
+    await _notify(
+        session,
+        send,
+        friend.linked_user_id,
+        {
+            "title": f"❌ {me} hasn't received your {_rupees(amount)} yet",
+            "body": "Check the payment in your UPI app, then try again.",
+            "url": "/split",
+            "tag": "claim",
+        },
+    )
+    await session.commit()
+    today = utcnow().date()
+    return await _statement(session, user.id, friend, date(2000, 1, 1), today)

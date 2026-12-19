@@ -37,6 +37,7 @@ const statement: Schemas["FriendStatement"] = {
       share: "150.00",
       paid: false,
       direction: "they_owe",
+      claimed: false,
     },
     {
       split_id: "s-2",
@@ -48,6 +49,7 @@ const statement: Schemas["FriendStatement"] = {
       share: "40.00",
       paid: false,
       direction: "they_owe",
+      claimed: false,
     },
   ],
   total_share: "190.00",
@@ -56,6 +58,7 @@ const statement: Schemas["FriendStatement"] = {
   net: "190.00",
   linked: false,
   pay_to: null,
+  claim: null,
 };
 
 describe("statementMessage", () => {

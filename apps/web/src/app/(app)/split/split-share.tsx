@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Card, ErrorMessage, SelectField } from "@/components/ui";
+import { Button, Card, ErrorMessage, Field, SelectField } from "@/components/ui";
 import { EmptyState, Skeleton } from "@/components/states";
 import { formatMoney, monthLabel, monthRange } from "@/lib/format";
 import type { Schemas } from "@/lib/api/client";
 import { inviteMessage, inviteUrl } from "@/lib/invite";
 import {
+  useAnswerClaim,
+  useClaimPaid,
   useCreateInvite,
   useDisconnectFriend,
   useFriends,
@@ -170,6 +172,11 @@ function Share({ today }: { today: string }) {
                             {i.paid && (
                               <span className="block text-xs font-medium text-success">Paid ✓</span>
                             )}
+                            {i.claimed && (
+                              <span className="block text-xs font-medium text-muted-foreground">
+                                ⏳ Waiting
+                              </span>
+                            )}
                           </p>
                           {/* Only whoever paid can mark a share paid back. */}
                           {!mine && (
@@ -199,7 +206,9 @@ function Share({ today }: { today: string }) {
                     {formatMoney(statement.data.total_share)}
                   </p>
                 </div>
-                {statement.data.linked && <Balance statement={statement.data} />}
+                {statement.data.linked && (
+                  <Balance key={statement.data.friend.id} statement={statement.data} from={from} to={to} />
+                )}
                 <ErrorMessage error={setPaid.error ?? settle.error} />
                 {Number(statement.data.total_share) === 0 ? (
                   Number(statement.data.i_owe) === 0 && (
@@ -257,40 +266,138 @@ type Friend = Schemas["FriendSummary"];
 
 /** "Rahul · owes ₹190.00", or for a connected friend the balance either way. */
 function pickerLabel(f: Friend): string {
+  if (f.claim_pending) return `${f.name} · 💸 says paid`;
   const net = Number(f.owes) - Number(f.i_owe ?? 0);
   if (net > 0) return `${f.name} · owes ${formatMoney(net)}`;
   if (net < 0) return `${f.name} · you owe ${formatMoney(-net)}`;
   return f.name;
 }
 
-/** Who owes whom overall for this period, and a one-tap UPI payment when it's you. */
-function Balance({ statement: s }: { statement: Schemas["FriendStatement"] }) {
+/** Who owes whom overall for this period: pay by UPI and say "I've paid", or confirm a
+ *  friend's payment. UPI apps can't tell a website the payment went through, so we ask. */
+function Balance({
+  statement: s,
+  from,
+  to,
+}: {
+  statement: Schemas["FriendStatement"];
+  from: string;
+  to: string;
+}) {
   const net = Number(s.net);
   const name = s.friend.name;
   const pay = s.pay_to;
+  const owe = formatMoney(-net);
+  const claim = useClaimPaid();
+  const answer = useAnswerClaim();
+  const [asking, setAsking] = useState(false);
+  const [utr, setUtr] = useState("");
+
+  if (s.claim?.by === "them") {
+    return (
+      <div className="flex flex-col gap-2 rounded-2xl bg-money-soft px-4 py-3 text-money-soft-foreground">
+        <p className="font-semibold">
+          <span aria-hidden>💸 </span>
+          {name} says they paid you {formatMoney(s.claim.amount)}
+        </p>
+        {s.claim.utr && <p className="text-sm">UPI ref: {s.claim.utr}</p>}
+        <p className="text-sm">Check your bank or UPI app, then confirm.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={answer.isPending}
+            onClick={() => answer.mutate({ friendId: s.friend.id, confirm: true })}
+          >
+            Confirm, I got it ✓
+          </Button>
+          <Button
+            variant="ghost"
+            className="border border-border"
+            disabled={answer.isPending}
+            onClick={() => answer.mutate({ friendId: s.friend.id, confirm: false })}
+          >
+            Not received
+          </Button>
+        </div>
+        <ErrorMessage error={answer.error} />
+      </div>
+    );
+  }
+
+  if (s.claim?.by === "me") {
+    return (
+      <div className="rounded-2xl bg-muted px-4 py-3">
+        <p className="font-semibold">
+          <span aria-hidden>⏳ </span>Waiting for {name} to confirm {formatMoney(s.claim.amount)}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {name} got a notification. It&apos;s settled once they confirm.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-muted px-4 py-3">
       <p className="font-semibold">
         {net > 0
           ? `${name} owes you ${formatMoney(net)} overall`
           : net < 0
-            ? `You owe ${name} ${formatMoney(-net)} overall`
+            ? `You owe ${name} ${owe} overall`
             : "You're all square 🤝"}
       </p>
-      {net < 0 && pay?.upi_id && (
+      {net < 0 && pay?.upi_id && !asking && (
         <a
           href={upiUri({ pa: pay.upi_id, pn: pay.name, am: String(-net), tn: "Daily Tracker" })}
-          aria-label={`Pay ${name} ${formatMoney(-net)} by UPI`}
+          aria-label={`Pay ${name} ${owe} by UPI`}
+          onClick={() => setAsking(true)}
           className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-money px-4 font-semibold text-white hover:bg-money/90"
         >
           <span aria-hidden>💸</span>
           Pay by UPI
         </a>
       )}
-      {net < 0 && !pay?.upi_id && pay?.upi_mobile && (
+      {net < 0 && !pay?.upi_id && pay?.upi_mobile && !asking && (
         <p className="text-sm text-muted-foreground">
           Pay {name} on GPay / PhonePe / Paytm: {pay.upi_mobile}
         </p>
+      )}
+      {net < 0 && !asking && (
+        <button
+          type="button"
+          onClick={() => setAsking(true)}
+          className="min-h-11 w-fit text-sm font-medium text-primary underline"
+        >
+          I&apos;ve already paid
+        </button>
+      )}
+      {net < 0 && asking && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            claim.mutate({ friendId: s.friend.id, from, to, utr: utr.trim() || undefined });
+          }}
+        >
+          <p className="text-sm font-medium">Did the payment go through?</p>
+          <Field
+            label="UPI ref / UTR (optional)"
+            inputMode="numeric"
+            pattern="[A-Za-z0-9]{6,30}"
+            maxLength={30}
+            placeholder="e.g. 432112345678"
+            value={utr}
+            onChange={(e) => setUtr(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={claim.isPending}>
+              Yes, I&apos;ve paid {owe}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
+              Not yet
+            </Button>
+          </div>
+          <ErrorMessage error={claim.error} />
+        </form>
       )}
     </div>
   );

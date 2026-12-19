@@ -14,6 +14,8 @@ export type FilePayment = {
 
 export type ReadResult = {
   payments: FilePayment[];
+  /** Money that came in (payee = who sent it), to match against friends paying you back. */
+  received: FilePayment[];
   skipped: { received: number; failed: number };
 };
 
@@ -82,7 +84,7 @@ const ACTIVITY = /^(paid|sent|received)\s+₹\s*([\d,]+(?:\.\d+)?)(?:\s+(?:to|fr
 
 function readActivityHtml(html: string): ReadResult {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const out: ReadResult = { payments: [], skipped: { received: 0, failed: 0 } };
+  const out: ReadResult = { payments: [], received: [], skipped: { received: 0, failed: 0 } };
   const seen = new Map<string, number>();
 
   for (const cell of doc.querySelectorAll(".outer-cell")) {
@@ -98,13 +100,11 @@ function readActivityHtml(html: string): ReadResult {
       out.skipped.failed++;
       continue;
     }
-    if (match[1].toLowerCase() === "received") {
-      out.skipped.received++;
-      continue;
-    }
     const amount = money(match[2]);
     if (!(amount > 0)) continue;
-    out.payments.push({
+    const incoming = match[1].toLowerCase() === "received";
+    if (incoming) out.skipped.received++;
+    (incoming ? out.received : out.payments).push({
       ref: refFor(`${lines[0]}|${lines[1]}`, seen),
       date,
       payee: (match[3] ?? "Someone").trim(),
@@ -184,7 +184,7 @@ function readCsv(text: string): ReadResult {
     throw new Error("This CSV needs a date, a payee/description and an amount column.");
   }
 
-  const out: ReadResult = { payments: [], skipped: { received: 0, failed: 0 } };
+  const out: ReadResult = { payments: [], received: [], skipped: { received: 0, failed: 0 } };
   const seen = new Map<string, number>();
   for (const r of rows) {
     const date = parseDate(r[dateCol] ?? "");
@@ -193,19 +193,34 @@ function readCsv(text: string): ReadResult {
     if (debitCol >= 0) {
       amount = money(r[debitCol] ?? "");
       if (!(amount > 0)) {
-        if (creditCol >= 0 && money(r[creditCol] ?? "") > 0) out.skipped.received++;
+        const credit = creditCol >= 0 ? money(r[creditCol] ?? "") : NaN;
+        if (credit > 0) {
+          out.skipped.received++;
+          out.received.push({
+            ref: refFor(r.join("|"), seen),
+            date,
+            payee: cleanPayee(r[payeeCol] ?? ""),
+            amount: credit.toFixed(2),
+          });
+        }
         continue;
       }
     } else {
       amount = money(r[amountCol] ?? "");
       const type = typeCol >= 0 ? (r[typeCol] ?? "").trim().toLowerCase() : "";
       const incoming = type ? /^(cr|credit|received)/.test(type) : amount > 0;
-      if (incoming) {
-        out.skipped.received++;
-        continue;
-      }
       amount = Math.abs(amount);
       if (!(amount > 0)) continue;
+      if (incoming) {
+        out.skipped.received++;
+        out.received.push({
+          ref: refFor(r.join("|"), seen),
+          date,
+          payee: cleanPayee(r[payeeCol] ?? ""),
+          amount: amount.toFixed(2),
+        });
+        continue;
+      }
     }
     out.payments.push({
       ref: refFor(r.join("|"), seen),

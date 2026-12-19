@@ -198,6 +198,9 @@ class ExpenseSplit(SQLModel, table=True):
     friend_id: uuid.UUID = Field(foreign_key="friends.id", index=True, ondelete="CASCADE")
     amount: Decimal = Field(sa_type=Numeric(12, 2))
     paid_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))  # None = owed
+    # The friend said "I've paid" (waiting for whoever was paid to confirm), with a UPI ref.
+    claimed_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    claim_utr: str | None = Field(default=None, max_length=30)
 
 
 class Habit(SQLModel, table=True):
