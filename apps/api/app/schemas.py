@@ -177,6 +177,7 @@ class FriendSummary(FriendOut):
     owes: Decimal  # every unpaid share, all time
     i_owe: Decimal = Decimal("0.00")  # what you owe them (connected friends only)
     linked: bool = False  # they joined and accepted your invite
+    claim_pending: bool = False  # they said "I've paid" and you haven't confirmed yet
 
 
 class StatementItem(BaseModel):
@@ -190,12 +191,19 @@ class StatementItem(BaseModel):
     paid: bool
     # they_owe: you paid; i_owe: a connected friend paid and this is your part.
     direction: Literal["they_owe", "i_owe"] = "they_owe"
+    claimed: bool = False  # part of an "I've paid" waiting to be confirmed
 
 
 class PayTo(BaseModel):
     name: str
     upi_id: str | None
     upi_mobile: str | None
+
+
+class Claim(BaseModel):
+    amount: Decimal
+    utr: str | None
+    by: Literal["me", "them"]  # who said they paid
 
 
 class FriendStatement(BaseModel):
@@ -207,6 +215,34 @@ class FriendStatement(BaseModel):
     net: Decimal = Decimal("0.00")  # total_share - i_owe: positive means they owe you
     linked: bool = False
     pay_to: PayTo | None = None  # where to pay a connected friend back
+    claim: Claim | None = None  # an "I've paid" waiting to be confirmed
+
+
+class ClaimIn(BaseModel):
+    # The UPI transaction / reference number from the payment app, as proof (optional).
+    utr: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,30}$")
+
+
+class ReceivedItem(BaseModel):
+    ref: str = Field(min_length=1, max_length=64)
+    payer: str = Field(min_length=1, max_length=100)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    date: date
+
+
+class ReceivedIn(BaseModel):
+    items: list[ReceivedItem] = Field(max_length=300)
+
+
+class ReceivedMatch(BaseModel):
+    """Money received that pays back a friend: an "I've paid" claim, or what they owe."""
+
+    ref: str
+    friend_id: uuid.UUID
+    friend_name: str
+    amount: Decimal
+    kind: Literal["claim", "owed"]
+    up_to: date  # shares up to this day are what was paid
 
 
 class InviteOut(BaseModel):
