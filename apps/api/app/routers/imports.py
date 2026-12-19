@@ -19,6 +19,7 @@ from app.routers.expenses import friend_by_name
 from app.schemas import (
     ImportIn,
     ImportOut,
+    PossibleDuplicate,
     ReceivedIn,
     ReceivedMatch,
     SuggestIn,
@@ -49,10 +50,57 @@ async def _guesses(session: SessionDep, user_id: uuid.UUID) -> dict[tuple[str, s
     return out
 
 
+async def _duplicates(
+    session: SessionDep, user_id: uuid.UUID, items: list, imported: set[str]
+) -> dict[str, PossibleDuplicate]:
+    """ref -> an existing expense that is probably the same payment: same day and amount, and
+    either added by hand (no payee) or imported from another file with the same payee.
+    Each expense is used for at most one payment."""
+    wanted = [i for i in items if i.amount and i.spent_on and i.ref not in imported]
+    if not wanted:
+        return {}
+    days = {i.spent_on for i in wanted}
+    existing = list(
+        (
+            await session.exec(
+                select(Expense)
+                .where(Expense.user_id == user_id, col(Expense.spent_on).in_(days))
+                .order_by(Expense.created_at)
+            )
+        ).all()
+    )
+    if not existing:
+        return {}
+    cats = (await session.exec(select(Category).where(Category.user_id == user_id))).all()
+    by_id = {c.id: c for c in cats}
+
+    def label(category_id: uuid.UUID) -> str:
+        c = by_id[category_id]
+        parent = by_id.get(c.parent_id) if c.parent_id else None
+        return f"{parent.name} › {c.name}" if parent else c.name
+
+    used: set[uuid.UUID] = set()
+    out: dict[str, PossibleDuplicate] = {}
+    for i in wanted:
+        key = payee_key(i.payee)
+        for e in existing:
+            if e.id in used or e.spent_on != i.spent_on or e.amount != i.amount:
+                continue
+            if e.payee is not None and payee_key(e.payee) != key:
+                continue
+            used.add(e.id)
+            out[i.ref] = PossibleDuplicate(
+                expense_id=e.id, category=label(e.category_id), note=e.note, payee=e.payee
+            )
+            break
+    return out
+
+
 @router.post("/suggest", response_model=list[Suggestion])
 async def suggest(body: SuggestIn, session: SessionDep, user: CurrentUser):
-    """For each payment: the category (and note) to start with, and whether it's already imported.
-    What you chose for this payee before wins; otherwise a guess for well-known names."""
+    """For each payment: the category (and note) to start with, whether it's already imported,
+    and whether it looks like an expense you added another way. What you chose for this payee
+    before wins; otherwise a guess for well-known names."""
     keys = {payee_key(i.payee) for i in body.items}
     memory = {
         m.payee_key: m
@@ -66,6 +114,7 @@ async def suggest(body: SuggestIn, session: SessionDep, user: CurrentUser):
     }
     imported = await _imported_refs(session, user.id, [i.ref for i in body.items])
     guesses = await _guesses(session, user.id)
+    duplicates = await _duplicates(session, user.id, body.items, imported)
 
     out = []
     for i in body.items:
@@ -85,6 +134,7 @@ async def suggest(body: SuggestIn, session: SessionDep, user: CurrentUser):
                 note=note,
                 source=source,
                 imported=i.ref in imported,
+                duplicate=duplicates.get(i.ref),
             )
         )
     return out

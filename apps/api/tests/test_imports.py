@@ -51,6 +51,7 @@ async def test_well_known_payees_are_guessed(client, cat):
         "note": None,
         "source": "guess",
         "imported": False,
+        "duplicate": None,
     }
     assert unknown["category_id"] is None
     assert unknown["source"] is None
@@ -176,3 +177,78 @@ async def test_expenses_added_by_hand_have_no_payee(client, cat):
         json={"category_id": cat("Travel"), "amount": "60", "spent_on": "2026-12-10"},
     )
     assert res.json()["payee"] is None
+
+
+# ---------- possible duplicates of expenses added another way ----------
+
+
+async def suggest_full(client, *items):
+    res = await client.post("/v1/imports/suggest", json={"items": list(items)})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def pay(ref, payee, amount="60.00", spent_on="2026-12-12"):
+    return {"ref": ref, "payee": payee, "amount": amount, "spent_on": spent_on}
+
+
+async def test_flags_a_payment_you_already_added_by_hand(client, cat):
+    res = await client.post(
+        "/v1/expenses",
+        json={
+            "category_id": cat("Travel", "Metro"),
+            "amount": "60",
+            "spent_on": "2026-12-12",
+            "note": "office",
+        },
+    )
+    manual = res.json()
+    [dup, other_day, other_amount] = await suggest_full(
+        client,
+        pay("t1", "DMRC"),
+        pay("t2", "DMRC", spent_on="2026-12-13"),
+        pay("t3", "DMRC", amount="61.00"),
+    )
+    assert dup["duplicate"] == {
+        "expense_id": manual["id"],
+        "category": "Travel › Metro",
+        "note": "office",
+        "payee": None,
+    }
+    assert other_day["duplicate"] is None
+    assert other_amount["duplicate"] is None
+
+
+async def test_each_expense_flags_only_one_payment(client, cat):
+    await client.post(
+        "/v1/expenses",
+        json={"category_id": cat("Travel", "Metro"), "amount": "60", "spent_on": "2026-12-12"},
+    )
+    a, b = await suggest_full(client, pay("t1", "DMRC"), pay("t2", "DMRC"))
+    assert a["duplicate"] is not None
+    assert b["duplicate"] is None  # two ₹60 rides, one already added
+
+
+async def test_flags_the_same_payment_imported_from_another_file_type(client, cat):
+    await do_import(
+        client, item("html-1", "DMRC", cat("Travel", "Metro"), amount="60", spent_on="2026-12-12")
+    )
+    [same, someone_else] = await suggest_full(
+        client, pay("pdf-1", "DMRC"), pay("pdf-2", "Kallu Singh")
+    )
+    assert same["duplicate"]["payee"] == "DMRC"
+    assert someone_else["duplicate"] is None  # same day and amount, different payee
+
+
+async def test_an_already_imported_payment_is_not_also_a_duplicate(client, cat):
+    await do_import(
+        client, item("t1", "DMRC", cat("Travel", "Metro"), amount="60", spent_on="2026-12-12")
+    )
+    [s] = await suggest_full(client, pay("t1", "DMRC"))
+    assert s["imported"] is True
+    assert s["duplicate"] is None
+
+
+async def test_old_clients_without_date_and_amount_still_work(client, cat):
+    [s] = await suggest(client, "DMRC")
+    assert s["duplicate"] is None

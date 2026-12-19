@@ -140,10 +140,22 @@ PayeeName = Annotated[str, Field(min_length=1, max_length=100)]
 class SuggestItem(BaseModel):
     ref: ImportRef
     payee: PayeeName
+    # With these, payments you already added another way are flagged as possible duplicates.
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    spent_on: date | None = None
 
 
 class SuggestIn(BaseModel):
     items: list[SuggestItem] = Field(max_length=300)
+
+
+class PossibleDuplicate(BaseModel):
+    """An expense on the same day for the same amount, added by hand or from another file."""
+
+    expense_id: uuid.UUID
+    category: str  # "Travel › Metro"
+    note: str | None
+    payee: str | None  # set when it was imported
 
 
 class Suggestion(BaseModel):
@@ -152,6 +164,7 @@ class Suggestion(BaseModel):
     note: str | None
     source: Literal["remembered", "guess"] | None
     imported: bool  # this payment is already an expense
+    duplicate: PossibleDuplicate | None = None
 
 
 class ImportItem(ExpenseCreate):
