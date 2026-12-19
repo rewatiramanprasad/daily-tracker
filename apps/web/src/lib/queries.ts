@@ -19,6 +19,7 @@ export const keys = {
   habits: (date: string) => ["habits", date] as const,
   outfit: (date: string) => ["outfit", date] as const,
   friends: ["friends"] as const,
+  invite: (token: string) => ["invite", token] as const,
   statement: (friendId: string, from: string, to: string) =>
     ["statement", friendId, from, to] as const,
   budgets: ["budgets"] as const,
@@ -312,6 +313,63 @@ export function useFriendStatement(friendId: string | undefined, from: string, t
         }),
       ),
     enabled: signedIn && !!friendId,
+  });
+}
+
+/** Who sent this invite and what you owe them (before accepting). */
+export function useInvite(token: string) {
+  const api = useApi();
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: keys.invite(token),
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/invites/{token}", { params: { path: { token } } })),
+    enabled: signedIn,
+    retry: false,
+  });
+}
+
+/** Connect to the inviter, optionally reusing a friend you already track for them. */
+export function useAcceptInvite(token: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (friendId: string | null) =>
+      unwrap(
+        await api.POST("/v1/invites/{token}/accept", {
+          params: { path: { token } },
+          body: friendId ? { friend_id: friendId } : {},
+        }),
+      ),
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
+/** A fresh one-time invite link for a friend (replaces any older one). */
+export function useCreateInvite() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async (friendId: string) =>
+      unwrap(
+        await api.POST("/v1/friends/{friend_id}/invite", {
+          params: { path: { friend_id: friendId } },
+        }),
+      ),
+  });
+}
+
+/** Stop sharing splits with a connected friend; both keep their own history. */
+export function useDisconnectFriend() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (friendId: string) =>
+      unwrap(
+        await api.DELETE("/v1/friends/{friend_id}/link", {
+          params: { path: { friend_id: friendId } },
+        }),
+      ),
+    onSuccess: () => invalidateSplits(qc),
   });
 }
 
