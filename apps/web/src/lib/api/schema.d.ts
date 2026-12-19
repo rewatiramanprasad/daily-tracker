@@ -363,6 +363,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/friends/{friend_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim Paid
+         * @description You paid a connected friend back (e.g. by UPI): mark what's owed between you in the
+         *     period as waiting for them to confirm, and let them know.
+         */
+        post: operations["claim_paid_v1_friends__friend_id__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/claim/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Claim
+         * @description You got the money: every claimed share between you is now paid.
+         */
+        post: operations["confirm_claim_v1_friends__friend_id__claim_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{friend_id}/claim/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Claim
+         * @description The money never arrived: back to owed, and the friend is told to check.
+         */
+        post: operations["reject_claim_v1_friends__friend_id__claim_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/friends/{friend_id}/invite": {
         parameters: {
             query?: never;
@@ -517,6 +578,28 @@ export interface paths {
          *     each payee's category and note for next time. All or nothing.
          */
         post: operations["import_payments_v1_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Match Received
+         * @description For money received in an export: which friend it pays back, when the payer's name and
+         *     the amount match an "I've paid" claim, or exactly what they owed up to that day.
+         *     Each friend is matched at most once.
+         */
+        post: operations["match_received_v1_imports_received_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -851,6 +934,23 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** Claim */
+        Claim: {
+            /** Amount */
+            amount: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "me" | "them";
+            /** Utr */
+            utr: string | null;
+        };
+        /** ClaimIn */
+        ClaimIn: {
+            /** Utr */
+            utr?: string | null;
+        };
         /** ColourOut */
         ColourOut: {
             /** Hex */
@@ -992,6 +1092,7 @@ export interface components {
         };
         /** FriendStatement */
         FriendStatement: {
+            claim?: components["schemas"]["Claim"] | null;
             friend: components["schemas"]["FriendOut"];
             /**
              * I Owe
@@ -1018,6 +1119,11 @@ export interface components {
         };
         /** FriendSummary */
         FriendSummary: {
+            /**
+             * Claim Pending
+             * @default false
+             */
+            claim_pending: boolean;
             /**
              * I Owe
              * @default 0.00
@@ -1341,6 +1447,52 @@ export interface components {
             /** Sent */
             sent: number;
         };
+        /** ReceivedIn */
+        ReceivedIn: {
+            /** Items */
+            items: components["schemas"]["ReceivedItem"][];
+        };
+        /** ReceivedItem */
+        ReceivedItem: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Payer */
+            payer: string;
+            /** Ref */
+            ref: string;
+        };
+        /**
+         * ReceivedMatch
+         * @description Money received that pays back a friend: an "I've paid" claim, or what they owe.
+         */
+        ReceivedMatch: {
+            /** Amount */
+            amount: string;
+            /**
+             * Friend Id
+             * Format: uuid
+             */
+            friend_id: string;
+            /** Friend Name */
+            friend_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "claim" | "owed";
+            /** Ref */
+            ref: string;
+            /**
+             * Up To
+             * Format: date
+             */
+            up_to: string;
+        };
         /** RecentFood */
         RecentFood: {
             food: components["schemas"]["FoodOut"];
@@ -1386,6 +1538,11 @@ export interface components {
         StatementItem: {
             /** Category */
             category: string;
+            /**
+             * Claimed
+             * @default false
+             */
+            claimed: boolean;
             /**
              * Direction
              * @default they_owe
@@ -2191,6 +2348,106 @@ export interface operations {
             };
         };
     };
+    claim_paid_v1_friends__friend_id__claim_post: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_claim_v1_friends__friend_id__claim_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_claim_v1_friends__friend_id__claim_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                friend_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_invite_v1_friends__friend_id__invite_post: {
         parameters: {
             query?: never;
@@ -2503,6 +2760,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    match_received_v1_imports_received_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedMatch"][];
                 };
             };
             /** @description Validation Error */
