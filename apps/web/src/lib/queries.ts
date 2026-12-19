@@ -373,6 +373,37 @@ export function useDisconnectFriend() {
   });
 }
 
+/** "I've paid" a connected friend for what's owed in the period (they confirm it). */
+export function useClaimPaid() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { friendId: string; from: string; to: string; utr?: string }) =>
+      unwrap(
+        await api.POST("/v1/friends/{friend_id}/claim", {
+          params: { path: { friend_id: v.friendId }, query: { from: v.from, to: v.to } },
+          body: v.utr ? { utr: v.utr } : {},
+        }),
+      ),
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
+/** You got the money a friend says they paid (confirm), or you didn't (reject). */
+export function useAnswerClaim() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { friendId: string; confirm: boolean }) => {
+      const opts = { params: { path: { friend_id: v.friendId } } };
+      return v.confirm
+        ? unwrap(await api.POST("/v1/friends/{friend_id}/claim/confirm", opts))
+        : unwrap(await api.POST("/v1/friends/{friend_id}/claim/reject", opts));
+    },
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
 /** After paying back, the statement, friend totals and expense list all change. */
 function invalidateSplits(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["statement"] });

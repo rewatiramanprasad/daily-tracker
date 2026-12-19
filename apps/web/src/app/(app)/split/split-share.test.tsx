@@ -331,3 +331,89 @@ describe("Split & share: friends who joined", () => {
     await waitFor(() => expect(asked).toContain("unlink f-3"));
   });
 });
+
+describe("Split & share: I've paid", () => {
+  const RAMAN = { id: "f-r", name: "Raman", owes: "0.00", i_owe: "600.00", linked: true, claim_pending: false };
+  const ADARSH = { id: "f-a", name: "Adarsh", owes: "600.00", i_owe: "0.00", linked: true, claim_pending: true };
+
+  function owedStatement(
+    f: { id: string; name: string; owes: string },
+    claim: Schemas["FriendStatement"]["claim"],
+    direction: "i_owe" | "they_owe",
+  ): Schemas["FriendStatement"] {
+    const s = statement(f);
+    return {
+      ...s,
+      items: [{ ...s.items[0], share: "600.00", direction, claimed: !!claim }],
+      total_share: direction === "they_owe" ? "600.00" : "0.00",
+      i_owe: direction === "i_owe" ? "600.00" : "0.00",
+      net: direction === "i_owe" ? "-600.00" : "600.00",
+      linked: true,
+      pay_to: { name: f.name, upi_id: "x@okaxis", upi_mobile: null },
+      claim,
+    };
+  }
+
+  function mockClaims(view: "debtor" | "creditor", claim: Schemas["FriendStatement"]["claim"] = null) {
+    const asked: string[] = [];
+    const f = view === "debtor" ? RAMAN : ADARSH;
+    const direction = view === "debtor" ? "i_owe" : "they_owe";
+    server.use(
+      http.get(`${API}/v1/me`, () => HttpResponse.json(profile())),
+      http.get(`${API}/v1/friends`, () => HttpResponse.json([f])),
+      http.get(`${API}/v1/friends/:id/statement`, () => HttpResponse.json(owedStatement(f, claim, direction))),
+      http.post(`${API}/v1/friends/:id/claim`, async ({ params, request }) => {
+        asked.push(`claim ${params.id} ${JSON.stringify(await request.json())}`);
+        return HttpResponse.json(owedStatement(f, { amount: "600.00", utr: null, by: "me" }, direction));
+      }),
+      http.post(`${API}/v1/friends/:id/claim/:action`, ({ params }) => {
+        asked.push(`${params.action} ${params.id}`);
+        return HttpResponse.json(owedStatement(f, null, direction));
+      }),
+    );
+    return asked;
+  }
+
+  it("after paying by UPI, asks if it went through and tells Raman", async () => {
+    const asked = mockClaims("debtor");
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.click(await screen.findByRole("link", { name: /pay raman ₹600.00 by upi/i }));
+    expect(await screen.findByText(/did the payment go through/i)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: /upi ref/i }), "432112345678");
+    await user.click(screen.getByRole("button", { name: /yes, i've paid ₹600.00/i }));
+    await waitFor(() => expect(asked).toEqual(['claim f-r {"utr":"432112345678"}']));
+  });
+
+  it("can say I've paid without the UPI button too", async () => {
+    const asked = mockClaims("debtor");
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /i've already paid/i }));
+    await user.click(screen.getByRole("button", { name: /yes, i've paid ₹600.00/i }));
+    await waitFor(() => expect(asked).toEqual(["claim f-r {}"]));
+  });
+
+  it("shows the claim waiting for Raman while he hasn't confirmed", async () => {
+    mockClaims("debtor", { amount: "600.00", utr: null, by: "me" });
+    renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByText(/waiting for raman to confirm ₹600.00/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /pay raman/i })).not.toBeInTheDocument();
+    expect(screen.getByText("⏳ Waiting")).toBeInTheDocument();
+  });
+
+  it("Raman sees the claim and confirms it", async () => {
+    const asked = mockClaims("creditor", { amount: "600.00", utr: "432112345678", by: "them" });
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByText(/adarsh says they paid you ₹600.00/i)).toBeInTheDocument();
+    expect(screen.getByText(/432112345678/)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /adarsh · 💸 says paid/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /confirm, i got it/i }));
+    await waitFor(() => expect(asked).toEqual(["confirm f-a"]));
+  });
+
+  it("Raman can say the money never arrived", async () => {
+    const asked = mockClaims("creditor", { amount: "600.00", utr: null, by: "them" });
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /not received/i }));
+    await waitFor(() => expect(asked).toEqual(["reject f-a"]));
+  });
+});
