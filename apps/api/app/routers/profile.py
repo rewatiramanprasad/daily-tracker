@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from sqlalchemy.exc import IntegrityError
 
 from app.auth import AuthUser, CurrentUser
 from app.db import SessionDep
@@ -14,14 +15,25 @@ async def get_or_create_profile(session: SessionDep, user: AuthUser) -> Profile:
     if profile:
         return profile
     profile = Profile(id=user.id, email=user.email)
-    session.add(profile)
-    await session.flush()
-    for parent_name, children in DEFAULT_CATEGORIES.items():
-        parent = Category(user_id=user.id, name=parent_name)
-        session.add(parent)
+    try:
+        session.add(profile)
         await session.flush()
-        session.add_all(Category(user_id=user.id, parent_id=parent.id, name=c) for c in children)
-    await session.commit()
+        for parent_name, children in DEFAULT_CATEGORIES.items():
+            parent = Category(user_id=user.id, name=parent_name)
+            session.add(parent)
+            await session.flush()
+            session.add_all(
+                Category(user_id=user.id, parent_id=parent.id, name=c) for c in children
+            )
+        await session.commit()
+    except IntegrityError:
+        # A new user's first page load sends several requests at once. Another one
+        # created the profile (and its categories) first, so use that one.
+        await session.rollback()
+        existing = await session.get(Profile, user.id)
+        if existing is None:
+            raise
+        return existing
     await session.refresh(profile)
     return profile
 

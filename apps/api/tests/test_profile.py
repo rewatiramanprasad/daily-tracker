@@ -101,3 +101,26 @@ async def test_clear_payment_details(client):
     res = await client.patch("/v1/me", json={"upi_id": "", "upi_mobile": None})
     assert res.json()["upi_id"] is None
     assert res.json()["upi_mobile"] is None
+
+
+async def test_reuses_a_profile_a_parallel_request_just_created(client, session, monkeypatch):
+    """A new user's first page load sends several requests at once; each one may try to
+    create the profile. The losers must reuse the winner's profile, not fail."""
+    from app.routers.profile import get_or_create_profile
+    from tests.conftest import USERS
+
+    await client.get("/v1/me")  # the other request wins the race
+    real_get = session.get
+    calls = 0
+
+    async def get_before_the_winner_committed(model, ident, **kw):
+        nonlocal calls
+        calls += 1
+        return None if calls == 1 else await real_get(model, ident, **kw)
+
+    monkeypatch.setattr(session, "get", get_before_the_winner_committed)
+    profile = await get_or_create_profile(session, USERS["a"])
+
+    assert profile.id == USERS["a"].id
+    res = await client.get("/v1/categories")
+    assert len(res.json()) == len(DEFAULT_CATEGORIES)
