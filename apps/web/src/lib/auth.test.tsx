@@ -89,6 +89,30 @@ describe("AuthProvider", () => {
     expect(redirect).toBe(`${window.location.origin}/today`);
   });
 
+  it("can send the confirmation link to another page on this site, like an invite", async () => {
+    let redirect: string | null = null;
+    server.use(
+      http.post(`${SUPABASE}/auth/v1/signup`, ({ request }) => {
+        redirect = new URL(request.url).searchParams.get("redirect_to");
+        return HttpResponse.json({ ...fakeSession("new@test.dev").user });
+      }),
+    );
+    const alerts: string[] = [];
+    window.alert = (m?: unknown) => void alerts.push(String(m));
+    function Join() {
+      const auth = useAuth();
+      return <button onClick={() => auth.signUp("new@test.dev", "pw", "/join/t1").then((r) => alert(r))}>join</button>;
+    }
+    render(
+      <AuthProvider client={createSupabaseClient()}>
+        <Join />
+      </AuthProvider>,
+    );
+    await userEvent.setup().click(await screen.findByText("join"));
+    await waitFor(() => expect(alerts).toEqual(["confirm-email"]));
+    expect(redirect).toBe(`${window.location.origin}/join/t1`);
+  });
+
   it("signs out", async () => {
     server.use(supabaseHandlers.signInOk(), supabaseHandlers.signOutOk());
     const { user } = setup();

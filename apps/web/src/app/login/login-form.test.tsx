@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fakeAuth, renderWithProviders } from "@/test/render";
-import { router } from "@/test/router";
+import { navigation, router } from "@/test/router";
 import { LoginForm } from "./login-form";
 
 const loggedOut = (o = {}) => fakeAuth({ email: null, ...o });
@@ -38,7 +38,7 @@ describe("LoginForm", () => {
     await user.click(screen.getByRole("button", { name: /create an account/i }));
     await fill(user);
     await user.click(screen.getByRole("button", { name: /^sign up$/i }));
-    expect(auth.signUp).toHaveBeenCalledWith("raman@test.dev", "secret123");
+    expect(auth.signUp).toHaveBeenCalledWith("raman@test.dev", "secret123", "/today");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/today"));
   });
 
@@ -71,6 +71,35 @@ describe("LoginForm", () => {
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     await user.click(toggle);
     expect(password).toHaveAttribute("type", "password");
+  });
+
+  it("goes back to the invite link after logging in", async () => {
+    navigation.search = "?next=%2Fjoin%2Ftok123";
+    const auth = loggedOut();
+    const { user } = renderWithProviders(<LoginForm />, auth);
+    expect(screen.getByText(/log in or sign up to see what you share/i)).toBeInTheDocument();
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: /^log in$/i }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/join/tok123"));
+  });
+
+  it("the confirmation email also brings a new user back to the invite", async () => {
+    navigation.search = "?next=%2Fjoin%2Ftok123";
+    const auth = loggedOut();
+    const { user } = renderWithProviders(<LoginForm />, auth);
+    await user.click(screen.getByRole("button", { name: /create an account/i }));
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: /^sign up$/i }));
+    expect(auth.signUp).toHaveBeenCalledWith("raman@test.dev", "secret123", "/join/tok123");
+  });
+
+  it("ignores a next link to another site", async () => {
+    navigation.search = "?next=https%3A%2F%2Fevil.test";
+    const auth = loggedOut();
+    const { user } = renderWithProviders(<LoginForm />, auth);
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: /^log in$/i }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/today"));
   });
 
   it("sends an already logged-in user straight to today", async () => {
