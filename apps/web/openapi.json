@@ -1373,6 +1373,50 @@
         "title": "PaymentMode",
         "type": "string"
       },
+      "PossibleDuplicate": {
+        "description": "An expense on the same day for the same amount, added by hand or from another file.",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "expense_id": {
+            "format": "uuid",
+            "title": "Expense Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          }
+        },
+        "required": [
+          "expense_id",
+          "category",
+          "note",
+          "payee"
+        ],
+        "title": "PossibleDuplicate",
+        "type": "object"
+      },
       "ProfileOut": {
         "properties": {
           "currency": {
@@ -2079,6 +2123,21 @@
       },
       "SuggestItem": {
         "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
           "payee": {
             "maxLength": 100,
             "minLength": 1,
@@ -2090,6 +2149,18 @@
             "minLength": 1,
             "title": "Ref",
             "type": "string"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
           }
         },
         "required": [
@@ -2112,6 +2183,16 @@
               }
             ],
             "title": "Category Id"
+          },
+          "duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PossibleDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "imported": {
             "title": "Imported",
@@ -4156,7 +4237,7 @@
     },
     "/v1/imports/suggest": {
       "post": {
-        "description": "For each payment: the category (and note) to start with, and whether it's already imported.\nWhat you chose for this payee before wins; otherwise a guess for well-known names.",
+        "description": "For each payment: the category (and note) to start with, whether it's already imported,\nand whether it looks like an expense you added another way. What you chose for this payee\nbefore wins; otherwise a guess for well-known names.",
         "operationId": "suggest_v1_imports_suggest_post",
         "requestBody": {
           "content": {
