@@ -102,6 +102,17 @@ describe("CSV exports", () => {
     ]);
   });
 
+  it("reads an Amount column with a Dr/Cr column next to it", () => {
+    const csv = [
+      "Txn Date,Description,Amount,Dr/Cr,Balance",
+      "14/12/2026,UPI/Swiggy/swiggy@icici,420.00,DR,9580.00",
+      "15/12/2026,UPI/Adarsh Raj/adarsh@okaxis,600.00,CR,10180.00",
+    ].join("\n");
+    const out = readPaymentsFile("statement.csv", csv);
+    expect(out.payments.map((p) => [p.payee, p.amount])).toEqual([["Swiggy", "420.00"]]);
+    expect(out.received.map((p) => [p.payee, p.amount])).toEqual([["Adarsh Raj", "600.00"]]);
+  });
+
   it("treats negative amounts as money going out", () => {
     const csv = ["date,description,amount", "2026-12-14,Swiggy,-420", "2026-12-14,Refund,50"].join("\n");
     const out = readPaymentsFile("x.csv", csv);

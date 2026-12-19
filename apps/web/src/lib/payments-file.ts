@@ -156,9 +156,9 @@ function csvRows(text: string): string[][] {
   return rows.filter((r) => r.some((v) => v.trim()));
 }
 
-function column(header: string[], ...names: RegExp[]): number {
+function column(header: string[], names: RegExp[], skip: number[] = []): number {
   for (const re of names) {
-    const i = header.findIndex((h) => re.test(h));
+    const i = header.findIndex((h, j) => !skip.includes(j) && re.test(h));
     if (i >= 0) return i;
   }
   return -1;
@@ -174,12 +174,17 @@ function cleanPayee(raw: string): string {
 function readCsv(text: string): ReadResult {
   const [header, ...rows] = csvRows(text.replace(/^\uFEFF/, ""));
   const h = (header ?? []).map((x) => x.trim().toLowerCase());
-  const dateCol = column(h, /date/);
-  const payeeCol = column(h, /payee|merchant|paid to|^to$|name/, /narration|description|particulars|details|remarks/);
-  const debitCol = column(h, /debit|withdrawal|dr\b/);
-  const creditCol = column(h, /credit|deposit|cr\b/);
-  const amountCol = column(h, /amount/);
-  const typeCol = column(h, /^type$|dr\/cr|cr\/dr|transaction type/);
+  const dateCol = column(h, [/date/]);
+  const payeeCol = column(h, [
+    /payee|merchant|paid to|^to$|name/,
+    /narration|description|particulars|details|remarks/,
+  ]);
+  // A "Dr/Cr" or "Type" column says which way the money went; it is not a debit column.
+  const typeCol = column(h, [/^type$|dr\s*\/\s*cr|cr\s*\/\s*dr|transaction type/]);
+  const skip = typeCol >= 0 ? [typeCol] : [];
+  const debitCol = column(h, [/debit|withdrawal|^dr\.?$/], skip);
+  const creditCol = column(h, [/credit|deposit|^cr\.?$/], skip);
+  const amountCol = column(h, [/amount/], skip);
   if (dateCol < 0 || payeeCol < 0 || (debitCol < 0 && amountCol < 0)) {
     throw new Error("This CSV needs a date, a payee/description and an amount column.");
   }
