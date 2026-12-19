@@ -156,6 +156,26 @@ export function useAddExpense() {
   });
 }
 
+/** Starting category / note for each payment in an export, and which are already expenses. */
+export function useSuggestImports() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async (items: Schemas["SuggestItem"][]) =>
+      unwrap(await api.POST("/v1/imports/suggest", { body: { items } })),
+  });
+}
+
+/** Adds the picked payments as expenses (the API skips ones already imported). */
+export function useImportPayments() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: Schemas["ImportItem"][]) =>
+      unwrap(await api.POST("/v1/imports", { body: { items } })),
+    onSuccess: () => invalidateMoney(qc),
+  });
+}
+
 export function useDeleteExpense() {
   const api = useApi();
   const qc = useQueryClient();

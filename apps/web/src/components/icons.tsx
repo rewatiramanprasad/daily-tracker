@@ -92,3 +92,10 @@ export const HabitIcon = (p: IconProps) => (
     <path d="m9.5 14 2 2 3.5-3.5" />
   </Svg>
 );
+
+export const UploadIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 15V4m0 0-4 4m4-4 4 4" />
+    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </Svg>
+);

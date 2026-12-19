@@ -1,0 +1,273 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { UploadIcon } from "@/components/icons";
+import { NO_SPLIT, SplitSection, sharesFor, type SplitState } from "@/components/split-section";
+import { useNotify } from "@/components/toast";
+import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
+import type { Schemas } from "@/lib/api/client";
+import { formatMoney, friendlyDate, toISODate } from "@/lib/format";
+import { readPaymentsFile, type FilePayment } from "@/lib/payments-file";
+import { useCategories, useImportPayments, useSuggestImports } from "@/lib/queries";
+
+/** The API takes at most 300 payments per call. */
+const BATCH = 300;
+
+type Row = FilePayment & {
+  on: boolean;
+  categoryId: string;
+  note: string;
+  source: Schemas["Suggestion"]["source"];
+  /** The user picked this row's category themselves, so payee-wide changes leave it alone. */
+  touched: boolean;
+  split: SplitState;
+};
+
+type Summary = { received: number; failed: number; already: number };
+
+const sameP = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function chunks<T>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += BATCH) out.push(items.slice(i, i + BATCH));
+  return out;
+}
+
+/** Upload a GPay / bank export, check each payment's category, note and split, then add them. */
+export function ImportPayments() {
+  const router = useRouter();
+  const notify = useNotify();
+  const categories = useCategories();
+  const suggest = useSuggestImports();
+  const save = useImportPayments();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [reading, setReading] = useState(false);
+  const today = toISODate();
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setRows(null);
+    setReading(true);
+    try {
+      const { payments, skipped } = readPaymentsFile(file.name, await file.text());
+      const suggestions = new Map<string, Schemas["Suggestion"]>();
+      for (const part of chunks(payments)) {
+        const res = await suggest.mutateAsync(part.map(({ ref, payee }) => ({ ref, payee })));
+        for (const s of res) suggestions.set(s.ref, s);
+      }
+      const fresh = payments.filter((p) => !suggestions.get(p.ref)?.imported);
+      setSummary({ ...skipped, already: payments.length - fresh.length });
+      setRows(
+        fresh.map((p) => {
+          const s = suggestions.get(p.ref);
+          return {
+            ...p,
+            on: true,
+            categoryId: s?.category_id ?? "",
+            note: s?.note ?? "",
+            source: s?.source ?? null,
+            touched: false,
+            split: NO_SPLIT,
+          };
+        }),
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function update(i: number, change: Partial<Row>) {
+    setRows((cur) => cur && cur.map((r, j) => (j === i ? { ...r, ...change } : r)));
+  }
+
+  /** A category picked for one payment also goes to the payee's other untouched payments. */
+  function pickCategory(i: number, categoryId: string) {
+    setRows(
+      (cur) =>
+        cur &&
+        cur.map((r, j) =>
+          j === i
+            ? { ...r, categoryId, touched: true, source: null }
+            : !r.touched && sameP(r.payee, cur[i].payee)
+              ? { ...r, categoryId, source: null }
+              : r,
+        ),
+    );
+  }
+
+  const picked = (rows ?? []).filter((r) => r.on);
+  const missing = picked.filter((r) => !r.categoryId).length;
+  const [showMissing, setShowMissing] = useState(false);
+
+  async function onImport() {
+    if (missing) {
+      setShowMissing(true);
+      return;
+    }
+    setShowMissing(false);
+    const items: Schemas["ImportItem"][] = picked.map((r) => ({
+      ref: r.ref,
+      payee: r.payee,
+      category_id: r.categoryId,
+      amount: r.amount,
+      spent_on: r.date,
+      payment_mode: "upi",
+      note: r.note.trim() || null,
+      splits: r.split.on ? sharesFor(r.split, r.amount) : [],
+    }));
+    let created = 0;
+    try {
+      for (const part of chunks(items)) created += (await save.mutateAsync(part)).created;
+    } catch {
+      return; // shown below via save.error
+    }
+    notify(`Added ${created} expense${created === 1 ? "" : "s"} from your file`, "✅");
+    router.push("/expenses");
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardHeader title="Choose your file" icon={<UploadIcon />} tone="money" />
+        <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>
+            Open <span className="font-medium text-foreground">takeout.google.com</span>, click{" "}
+            <em>Deselect all</em>, tick <em>Google Pay</em> and export.
+          </li>
+          <li>
+            Unzip the download and pick <span className="font-medium text-foreground">My Activity.html</span> from
+            the Google Pay folder. A bank statement CSV works too.
+          </li>
+        </ol>
+        <label className="flex min-h-12 w-fit cursor-pointer items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40">
+          <input
+            type="file"
+            accept=".html,.htm,.csv,text/html,text/csv"
+            aria-label="Choose your export file"
+            className="sr-only"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              e.target.value = ""; // choosing the same file again re-reads it
+            }}
+          />
+          {reading ? "Reading…" : rows ? "Choose another file" : "Choose file"}
+        </label>
+        <p className="mt-3 text-xs text-muted-foreground">
+          🔒 The file is read on this device. Only the payments you import are saved.
+        </p>
+        <div className="mt-3">
+          <ErrorMessage error={error ?? suggest.error} />
+        </div>
+      </Card>
+
+      {rows && summary && (
+        <Card>
+          <div className="mb-3">
+            <h2 className="font-semibold">
+              {rows.length} payment{rows.length === 1 ? "" : "s"} to review
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {[
+                summary.received && `${summary.received} received skipped`,
+                summary.failed && `${summary.failed} failed skipped`,
+                summary.already && `${summary.already} already added`,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Untick anything you don't want to add."}
+            </p>
+          </div>
+
+          {rows.length > 0 && (
+            <ul aria-label="Payments" className="flex flex-col divide-y divide-border">
+              {rows.map((r, i) => (
+                <li
+                  key={r.ref}
+                  aria-label={`${r.payee}, ${formatMoney(r.amount)}, ${friendlyDate(r.date, today)}`}
+                  className={r.on ? "flex flex-col gap-3 py-4" : "flex flex-col gap-3 py-4 opacity-60"}
+                >
+                  <label className="flex min-h-11 items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-primary"
+                      checked={r.on}
+                      onChange={(e) => update(i, { on: e.target.checked })}
+                      aria-label={`Add ${r.payee} ${formatMoney(r.amount)}`}
+                    />
+                    <span className="flex-1">
+                      <span className="block font-medium">{r.payee}</span>
+                      <span className="text-sm text-muted-foreground">{friendlyDate(r.date, today)}</span>
+                    </span>
+                    <span className="font-display font-bold">{formatMoney(r.amount)}</span>
+                  </label>
+
+                  {r.on && (
+                    <>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <SelectField
+                            label="Category"
+                            value={r.categoryId}
+                            onChange={(e) => pickCategory(i, e.target.value)}
+                            aria-invalid={showMissing && !r.categoryId}
+                          >
+                            <option value="">Pick a category</option>
+                            {(categories.data ?? []).map((top) => (
+                              <optgroup key={top.id} label={top.name}>
+                                {(top.children ?? []).map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                                <option value={top.id}>Other {top.name.toLowerCase()}</option>
+                              </optgroup>
+                            ))}
+                          </SelectField>
+                          {r.source && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {r.source === "remembered" ? "🧠 Remembered from last time" : "✨ Guessed from the name"}
+                            </p>
+                          )}
+                        </div>
+                        <Field
+                          label="Note"
+                          maxLength={255}
+                          value={r.note}
+                          onChange={(e) => update(i, { note: e.target.value })}
+                        />
+                      </div>
+                      <SplitSection amount={r.amount} split={r.split} onChange={(split) => update(i, { split })} />
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5rem)] mt-4 flex flex-col gap-2 bg-card pt-2 md:bottom-0">
+            {showMissing && missing > 0 && (
+              <p role="alert" className="text-sm text-danger">
+                Pick a category for {missing} payment{missing === 1 ? "" : "s"}, or untick them.
+              </p>
+            )}
+            <ErrorMessage error={save.error} />
+            <Button
+              className="min-h-12 text-base"
+              disabled={!picked.length || save.isPending}
+              onClick={() => void onImport()}
+            >
+              {save.isPending
+                ? "Adding…"
+                : `Import ${picked.length} payment${picked.length === 1 ? "" : "s"}`}
+            </Button>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
