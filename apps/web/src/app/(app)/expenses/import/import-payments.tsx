@@ -27,12 +27,13 @@ type Row = FilePayment & {
   categoryId: string;
   note: string;
   source: Schemas["Suggestion"]["source"];
+  duplicate: Schemas["Suggestion"]["duplicate"];
   /** The user picked this row's category themselves, so payee-wide changes leave it alone. */
   touched: boolean;
   split: SplitState;
 };
 
-type Summary = { received: number; failed: number; already: number };
+type Summary = { received: number; failed: number; already: number; duplicates: number };
 
 const sameP = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -82,17 +83,25 @@ function Importer({ today }: { today: string }) {
       }
       const suggestions = new Map<string, Schemas["Suggestion"]>();
       for (const part of chunks(payments)) {
-        const res = await suggest.mutateAsync(part.map(({ ref, payee }) => ({ ref, payee })));
+        const res = await suggest.mutateAsync(
+          part.map(({ ref, payee, amount, date }) => ({ ref, payee, amount, spent_on: date })),
+        );
         for (const s of res) suggestions.set(s.ref, s);
       }
       const fresh = payments.filter((p) => !suggestions.get(p.ref)?.imported);
-      setSummary({ ...skipped, already: payments.length - fresh.length });
+      setSummary({
+        ...skipped,
+        already: payments.length - fresh.length,
+        duplicates: fresh.filter((p) => suggestions.get(p.ref)?.duplicate).length,
+      });
       setRows(
         fresh.map((p) => {
           const s = suggestions.get(p.ref);
           return {
             ...p,
-            on: true,
+            // Probably already added by hand: start unticked, but let the user add it anyway.
+            on: !s?.duplicate,
+            duplicate: s?.duplicate ?? null,
             categoryId: s?.category_id ?? "",
             note: s?.note ?? "",
             source: s?.source ?? null,
@@ -208,6 +217,8 @@ function Importer({ today }: { today: string }) {
                 summary.received && `${summary.received} received skipped`,
                 summary.failed && `${summary.failed} failed skipped`,
                 summary.already && `${summary.already} already added`,
+                summary.duplicates &&
+                  `${summary.duplicates} possible duplicate${summary.duplicates === 1 ? "" : "s"} unticked`,
               ]
                 .filter(Boolean)
                 .join(" · ") || "Untick anything you don't want to add."}
@@ -236,6 +247,16 @@ function Importer({ today }: { today: string }) {
                     </span>
                     <span className="font-display font-bold">{formatMoney(r.amount)}</span>
                   </label>
+                  {r.duplicate && (
+                    <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+                      <span aria-hidden>⚠️ </span>
+                      Possible duplicate: you already have {r.duplicate.category}
+                      {r.duplicate.note ? ` (${r.duplicate.note})` : ""} for {formatMoney(r.amount)} on{" "}
+                      {friendlyDate(r.date, today)}
+                      {r.duplicate.payee ? `, from ${r.duplicate.payee}` : ""}. Tick it only if it&apos;s a
+                      second payment.
+                    </p>
+                  )}
 
                   {r.on && (
                     <>

@@ -20,15 +20,27 @@ const CSV = [
   "2026-12-10,Raman,500,Credit",
 ].join("\n");
 
-type Suggestion = { category_id: string | null; note: string | null; source: string | null; imported?: boolean };
+type Suggestion = {
+  category_id: string | null;
+  note: string | null;
+  source: string | null;
+  imported?: boolean;
+  duplicate?: { expense_id: string; category: string; note: string | null; payee: string | null } | null;
+};
 
 function mockApi(byPayee: Record<string, Suggestion> = {}) {
-  const calls = { imported: [] as unknown[], received: [] as unknown[], settled: [] as string[] };
+  const calls = {
+    imported: [] as unknown[],
+    received: [] as unknown[],
+    settled: [] as string[],
+    suggested: [] as unknown[],
+  };
   server.use(
     http.get(`${API}/v1/categories`, () => HttpResponse.json(CATEGORIES)),
     http.get(`${API}/v1/friends`, () => HttpResponse.json([])),
     http.post(`${API}/v1/imports/suggest`, async ({ request }) => {
       const { items } = (await request.json()) as { items: { ref: string; payee: string }[] };
+      calls.suggested.push(...items);
       return HttpResponse.json(
         items.map(({ ref, payee }) => ({
           ref,
@@ -145,6 +157,30 @@ describe("ImportPayments", () => {
     await user.click(await screen.findByRole("button", { name: /import 4 payments/i }));
     expect(await screen.findByText(/pick a category for 4 payments/i)).toBeInTheDocument();
     expect(calls.imported).toEqual([]);
+  });
+
+  it("unticks payments that look like expenses you already added, and says why", async () => {
+    const calls = mockApi({
+      Rapido: {
+        category_id: "c-metro",
+        note: null,
+        source: "remembered",
+        duplicate: { expense_id: "e-9", category: "Travel › Metro", note: "office", payee: null },
+      },
+    });
+    const { user } = renderWithProviders(<ImportPayments />);
+    await upload(user);
+    const rapido = await screen.findByRole("listitem", { name: /rapido/i });
+    expect(calls.suggested).toContainEqual(
+      expect.objectContaining({ payee: "Rapido", amount: "85.00", spent_on: "2026-12-12" }),
+    );
+    expect(within(rapido).getByText(/possible duplicate: you already have travel › metro \(office\)/i)).toBeInTheDocument();
+    expect(within(rapido).getByRole("checkbox", { name: /^add rapido/i })).not.toBeChecked();
+    expect(screen.getByText(/1 possible duplicate unticked/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /import 3 payments/i })).toBeInTheDocument();
+    // You can still add it if it really is a second payment.
+    await user.click(within(rapido).getByRole("checkbox", { name: /^add rapido/i }));
+    expect(screen.getByRole("button", { name: /import 4 payments/i })).toBeInTheDocument();
   });
 
   it("hides payments that are already imported", async () => {
