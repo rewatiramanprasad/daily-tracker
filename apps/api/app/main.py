@@ -14,6 +14,7 @@ from app.routers import (
     fridge,
     friends,
     habits,
+    imports,
     outfit,
     profile,
     protein,
@@ -36,6 +37,7 @@ app.add_middleware(
 app.include_router(profile.router)
 app.include_router(categories.router)
 app.include_router(expenses.router)
+app.include_router(imports.router)
 app.include_router(protein.router)
 app.include_router(calendar.router)
 app.include_router(quick_log.router)
