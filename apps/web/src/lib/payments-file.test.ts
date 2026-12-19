@@ -43,6 +43,16 @@ describe("Google Pay My Activity (HTML)", () => {
     expect(out.skipped).toEqual({ received: 1, failed: 1 });
   });
 
+  it("keeps money received separately, with who sent it", () => {
+    const out = readPaymentsFile(
+      "My Activity.html",
+      page(activity("Received ₹600.00 from ADARSH RAJ", "15 Dec 2026, 10:00:00 IST")),
+    );
+    expect(out.received).toEqual([
+      { ref: expect.stringMatching(/^gp-/), date: "2026-12-15", payee: "ADARSH RAJ", amount: "600.00" },
+    ]);
+  });
+
   it("gives each payment a stable id, the same every time you upload the file", () => {
     const file = page(
       activity("Paid ₹85.00 to Rapido using Bank Account XXXX1234", "10 Dec 2026, 11:01:00 IST"),
@@ -97,6 +107,7 @@ describe("CSV exports", () => {
     const out = readPaymentsFile("x.csv", csv);
     expect(out.payments.map((p) => p.payee)).toEqual(["Swiggy"]);
     expect(out.skipped.received).toBe(1);
+    expect(out.received.map((p) => [p.payee, p.amount])).toEqual([["Refund", "50.00"]]);
   });
 
   it("explains files it cannot read", () => {
