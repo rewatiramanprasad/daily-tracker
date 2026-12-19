@@ -39,13 +39,24 @@ function iso(y: number, m: number, d: number): string | null {
   return `${y}-${pad(m)}-${pad(d)}`;
 }
 
+const NUMERIC_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/;
+
+/** Indian files write the day first (14/12/2026). Only when some date can't be day-first
+ *  (12/14/2026) is the whole file read month first. */
+function isMonthFirst(dates: string[]): boolean {
+  return dates.some((d) => {
+    const m = d.trim().match(NUMERIC_DATE);
+    return !!m && +m[2] > 12;
+  });
+}
+
 /** "14 Dec 2026", "Dec 14, 2026", "14-Dec-2026", "2026-12-14", "14/12/2026" (Indian day first). */
-export function parseDate(raw: string): string | null {
+export function parseDate(raw: string, monthFirst = false): string | null {
   const s = raw.trim().toLowerCase();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return iso(+m[1], +m[2], +m[3]);
-  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
-  if (m) return iso(+m[3], +m[2], +m[1]);
+  m = s.match(NUMERIC_DATE);
+  if (m) return monthFirst ? iso(+m[3], +m[1], +m[2]) : iso(+m[3], +m[2], +m[1]);
   m = s.match(/^(\d{1,2})[\s-]+([a-z]{3})[a-z]*[\s,-]+(\d{2,4})/);
   if (m && MONTHS.includes(m[2])) return iso(+m[3], MONTHS.indexOf(m[2]) + 1, +m[1]);
   m = s.match(/^([a-z]{3})[a-z]*\s+(\d{1,2}),?\s+(\d{4})/);
@@ -191,8 +202,9 @@ function readCsv(text: string): ReadResult {
 
   const out: ReadResult = { payments: [], received: [], skipped: { received: 0, failed: 0 } };
   const seen = new Map<string, number>();
+  const monthFirst = isMonthFirst(rows.map((r) => r[dateCol] ?? ""));
   for (const r of rows) {
-    const date = parseDate(r[dateCol] ?? "");
+    const date = parseDate(r[dateCol] ?? "", monthFirst);
     if (!date) continue;
     let amount: number;
     if (debitCol >= 0) {

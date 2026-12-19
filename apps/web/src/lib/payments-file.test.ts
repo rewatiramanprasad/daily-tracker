@@ -113,6 +113,21 @@ describe("CSV exports", () => {
     expect(out.received.map((p) => [p.payee, p.amount])).toEqual([["Adarsh Raj", "600.00"]]);
   });
 
+  it("reads month-first dates when the file shows that's how it's written", () => {
+    const csv = [
+      "Date,Payee,Amount,Type",
+      "12/14/2026,Swiggy,420,Debit", // 14 can only be the day: this file is month first
+      "12/05/2026,Rapido,85,Debit",
+    ].join("\n");
+    const out = readPaymentsFile("x.csv", csv);
+    expect(out.payments.map((p) => p.date)).toEqual(["2026-12-14", "2026-12-05"]);
+  });
+
+  it("keeps Indian day-first dates as they are", () => {
+    const csv = ["Date,Payee,Amount,Type", "14/12/2026,Swiggy,420,Debit", "05/12/2026,Rapido,85,Debit"].join("\n");
+    expect(readPaymentsFile("x.csv", csv).payments.map((p) => p.date)).toEqual(["2026-12-14", "2026-12-05"]);
+  });
+
   it("treats negative amounts as money going out", () => {
     const csv = ["date,description,amount", "2026-12-14,Swiggy,-420", "2026-12-14,Refund,50"].join("\n");
     const out = readPaymentsFile("x.csv", csv);
