@@ -133,9 +133,15 @@ function Share({ today }: { today: string }) {
               />
             )}
             {statement.data.items.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nothing to share for this period.
-              </p>
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Nothing to share for this period.
+                </p>
+                {/* A claim can be for another month; it still needs an answer. */}
+                {statement.data.claim && (
+                  <Balance key={statement.data.friend.id} statement={statement.data} from={from} to={to} />
+                )}
+              </>
             ) : (
               <>
                 <ul

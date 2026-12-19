@@ -410,6 +410,24 @@ describe("Split & share: I've paid", () => {
     await waitFor(() => expect(asked).toEqual(["confirm f-a"]));
   });
 
+  it("Raman can confirm a claim while looking at a month with no splits", async () => {
+    const asked = mockClaims("creditor", { amount: "600.00", utr: null, by: "them" });
+    server.use(
+      http.get(`${API}/v1/friends/:id/statement`, () =>
+        HttpResponse.json({
+          ...owedStatement(ADARSH, { amount: "600.00", utr: null, by: "them" }, "they_owe"),
+          items: [],
+          total_share: "0.00",
+          net: "0.00",
+        }),
+      ),
+    );
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByText(/nothing to share/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /confirm, i got it/i }));
+    await waitFor(() => expect(asked).toEqual(["confirm f-a"]));
+  });
+
   it("Raman can say the money never arrived", async () => {
     const asked = mockClaims("creditor", { amount: "600.00", utr: null, by: "them" });
     const { user } = renderWithProviders(<SplitShare today={TODAY} />);
