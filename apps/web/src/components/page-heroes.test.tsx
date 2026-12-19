@@ -90,6 +90,25 @@ describe("page heroes", () => {
     const list = await stats(/split & share/i);
     expect(await within(list).findByText("₹250")).toBeInTheDocument();
     expect(list).toHaveTextContent(/2 of 3\s*Friends who owe/);
+    expect(list).not.toHaveTextContent(/you owe/i);
+  });
+
+  it("Split: also shows what you owe friends who joined, net per friend", async () => {
+    server.use(
+      http.get(`${API}/v1/friends`, () =>
+        HttpResponse.json([
+          { id: "a", name: "Amit", owes: "190.00", i_owe: "0.00", linked: false },
+          { id: "b", name: "Adarsh", owes: "600.00", i_owe: "200.00", linked: true },
+          { id: "c", name: "Raman", owes: "0.00", i_owe: "300.00", linked: true },
+        ]),
+      ),
+    );
+    renderWithProviders(<SplitHero />);
+    const list = await stats(/split & share/i);
+    expect(await within(list).findByText("₹590")).toBeInTheDocument(); // 190 + (600 − 200)
+    expect(list).toHaveTextContent(/2 of 3\s*Friends who owe/);
+    expect(within(list).getByText("₹300")).toBeInTheDocument();
+    expect(list).toHaveTextContent(/You owe/);
   });
 
   it("Reports: this month and this year", async () => {
