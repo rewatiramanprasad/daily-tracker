@@ -157,6 +157,34 @@ export function useAddExpense() {
   });
 }
 
+/** Money received in an export that pays back a friend (by name and exact amount). */
+export function useMatchReceived() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async (items: Schemas["ReceivedItem"][]) =>
+      unwrap(await api.POST("/v1/imports/received", { body: { items } })),
+  });
+}
+
+/** Mark a matched repayment paid: confirm their claim, or settle what they owed up to that day. */
+export function useMarkRepaid() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: Schemas["ReceivedMatch"]) => {
+      const path = { friend_id: m.friend_id };
+      return m.kind === "claim"
+        ? unwrap(await api.POST("/v1/friends/{friend_id}/claim/confirm", { params: { path } }))
+        : unwrap(
+            await api.POST("/v1/friends/{friend_id}/settle", {
+              params: { path, query: { from: "2000-01-01", to: m.up_to } },
+            }),
+          );
+    },
+    onSuccess: () => invalidateSplits(qc),
+  });
+}
+
 /** Starting category / note for each payment in an export, and which are already expenses. */
 export function useSuggestImports() {
   const api = useApi();

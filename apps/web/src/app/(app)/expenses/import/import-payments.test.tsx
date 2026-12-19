@@ -19,7 +19,7 @@ const CSV = [
 type Suggestion = { category_id: string | null; note: string | null; source: string | null; imported?: boolean };
 
 function mockApi(byPayee: Record<string, Suggestion> = {}) {
-  const calls = { imported: [] as unknown[] };
+  const calls = { imported: [] as unknown[], received: [] as unknown[], settled: [] as string[] };
   server.use(
     http.get(`${API}/v1/categories`, () => HttpResponse.json(CATEGORIES)),
     http.get(`${API}/v1/friends`, () => HttpResponse.json([])),
@@ -32,6 +32,31 @@ function mockApi(byPayee: Record<string, Suggestion> = {}) {
           ...(byPayee[payee] ?? { category_id: null, note: null, source: null }),
         })),
       );
+    }),
+    http.post(`${API}/v1/imports/received`, async ({ request }) => {
+      const { items } = (await request.json()) as { items: { ref: string; payer: string; amount: string; date: string }[] };
+      calls.received.push(...items);
+      return HttpResponse.json(
+        items
+          .filter((i) => i.payer === "Raman")
+          .map((i) => ({
+            ref: i.ref,
+            friend_id: "f-raman",
+            friend_name: "Raman",
+            amount: i.amount,
+            kind: "owed",
+            up_to: i.date,
+          })),
+      );
+    }),
+    http.post(`${API}/v1/friends/:id/settle`, ({ params, request }) => {
+      const q = new URL(request.url).searchParams;
+      calls.settled.push(`${params.id} ${q.get("from")}..${q.get("to")}`);
+      return HttpResponse.json({});
+    }),
+    http.post(`${API}/v1/friends/:id/claim/confirm`, ({ params }) => {
+      calls.settled.push(`confirm ${params.id}`);
+      return HttpResponse.json({});
     }),
     http.post(`${API}/v1/imports`, async ({ request }) => {
       const body = (await request.json()) as { items: unknown[] };
@@ -124,6 +149,20 @@ describe("ImportPayments", () => {
     await upload(user);
     expect(await screen.findByText(/1 already added/i)).toBeInTheDocument();
     expect(screen.queryByRole("listitem", { name: /rapido/i })).not.toBeInTheDocument();
+  });
+
+  it("spots friends paying you back in money received, and marks them paid", async () => {
+    const calls = mockApi();
+    const { user } = renderWithProviders(<ImportPayments />);
+    await upload(user);
+    expect(await screen.findByRole("heading", { name: /friends paying you back/i })).toBeInTheDocument();
+    expect(calls.received).toEqual([
+      { ref: expect.stringMatching(/^gp-/), payer: "Raman", amount: "500.00", date: "2026-12-10" },
+    ]);
+    expect(screen.getByText(/raman paid you ₹500.00/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /mark raman's ₹500.00 as paid/i }));
+    await waitFor(() => expect(calls.settled).toEqual(["f-raman 2000-01-01..2026-12-10"]));
+    expect(await screen.findByText(/marked paid ✓/i)).toBeInTheDocument();
   });
 
   it("explains a file it cannot read", async () => {
