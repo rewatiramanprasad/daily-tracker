@@ -68,6 +68,22 @@ pnpm test                     # Vitest + Testing Library, MSW fakes the API
 pnpm lint && pnpm typecheck && pnpm build
 ```
 
+### End-to-end tests (Playwright)
+
+```bash
+cd apps/web
+pnpm exec playwright install chromium   # once
+pnpm e2e                                # desktop + phone (Pixel 7) layouts
+pnpm e2e --ui                           # watch it click through, step by step
+```
+
+A real browser drives the real website and the real API. Only login is mocked:
+`e2e/mock-supabase.ts` signs up "mock users" in memory and issues JWTs, which the API
+checks with the same test secret. The API runs on a fresh SQLite file for each run
+(`e2e/start-api.sh`), so nothing touches Supabase or production. The site is built
+into `.next-e2e/` on port 3100, so it's safe while `pnpm dev` is running.
+Tests tagged `@mobile` also run in the phone layout.
+
 | Page | What it does |
 |---|---|
 | `/` | Landing page |
