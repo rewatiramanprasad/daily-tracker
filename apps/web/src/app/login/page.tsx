@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/states";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in · Daily Tracker" };
@@ -31,7 +33,10 @@ export default function LoginPage() {
       <div className="relative -mt-8 flex flex-1 items-start justify-center px-4 pb-12 md:mt-0 md:items-center">
         <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-xl shadow-black/5 md:border-0 md:bg-transparent md:shadow-none">
           <h1 className="mb-5 text-2xl font-extrabold">Welcome</h1>
-          <LoginForm />
+          {/* Reads ?next= from the URL, so it renders in the browser. */}
+          <Suspense fallback={<Skeleton />}>
+            <LoginForm />
+          </Suspense>
         </div>
       </div>
     </main>

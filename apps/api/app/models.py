@@ -167,6 +167,23 @@ class Friend(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="profiles.id", index=True, ondelete="CASCADE")
     name: str = Field(max_length=50)
+    # Their own account, once they accept an invite; then both sides see shared splits.
+    linked_user_id: uuid.UUID | None = Field(
+        default=None, foreign_key="profiles.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class FriendInvite(SQLModel, table=True):
+    """A one-time link that connects a friend's name to the account of whoever accepts it.
+    Only a SHA-256 hash of the token is stored, so a database leak can't be used to accept."""
+
+    __tablename__ = "friend_invites"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    friend_id: uuid.UUID = Field(foreign_key="friends.id", index=True, ondelete="CASCADE")
+    token_hash: str = Field(max_length=64, unique=True)
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True))
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 

@@ -12,7 +12,8 @@ export type AuthState = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   /** "confirm-email" when the Supabase project requires email confirmation. */
-  signUp: (email: string, password: string) => Promise<SignUpResult>;
+  /** `next`: the page on this site the confirmation email returns to (default /today). */
+  signUp: (email: string, password: string, next?: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   /** Fresh access token for API calls (supabase-js refreshes it automatically). */
   getAccessToken: () => Promise<string | null>;
@@ -65,13 +66,13 @@ export function AuthProvider({
         const { error } = await auth().signInWithPassword({ email, password });
         if (error) throw error;
       },
-      async signUp(email, password) {
+      async signUp(email, password, next = "/today") {
         // The confirmation email links back to the site you signed up on
         // (localhost in dev, Vercel in prod) instead of Supabase's Site URL.
         const { data, error } = await auth().signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/today` },
+          options: { emailRedirectTo: `${window.location.origin}${next}` },
         });
         if (error) throw error;
         return data.session ? "signed-in" : "confirm-email";

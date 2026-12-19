@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -175,6 +175,8 @@ class FriendOut(BaseModel):
 
 class FriendSummary(FriendOut):
     owes: Decimal  # every unpaid share, all time
+    i_owe: Decimal = Decimal("0.00")  # what you owe them (connected friends only)
+    linked: bool = False  # they joined and accepted your invite
 
 
 class StatementItem(BaseModel):
@@ -186,13 +188,41 @@ class StatementItem(BaseModel):
     total: Decimal  # what the user paid
     share: Decimal  # this friend's part
     paid: bool
+    # they_owe: you paid; i_owe: a connected friend paid and this is your part.
+    direction: Literal["they_owe", "i_owe"] = "they_owe"
+
+
+class PayTo(BaseModel):
+    name: str
+    upi_id: str | None
+    upi_mobile: str | None
 
 
 class FriendStatement(BaseModel):
     friend: FriendOut
     items: list[StatementItem]
-    total_share: Decimal  # still owed (unpaid items only)
+    total_share: Decimal  # still owed to you (unpaid items only)
     total_paid: Decimal
+    i_owe: Decimal = Decimal("0.00")  # still owed by you (connected friends only)
+    net: Decimal = Decimal("0.00")  # total_share - i_owe: positive means they owe you
+    linked: bool = False
+    pay_to: PayTo | None = None  # where to pay a connected friend back
+
+
+class InviteOut(BaseModel):
+    token: str  # shown once; only its hash is stored
+    expires_at: datetime
+
+
+class InvitePreview(BaseModel):
+    inviter_name: str
+    friend_name: str  # what they call you
+    you_owe: Decimal
+
+
+class AcceptIn(BaseModel):
+    # Use a friend you already track for the inviter, instead of adding a new one.
+    friend_id: uuid.UUID | None = None
 
 
 class PaidIn(BaseModel):

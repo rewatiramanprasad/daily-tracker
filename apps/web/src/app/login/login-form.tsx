@@ -1,13 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Button, ErrorMessage, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { safeNext } from "@/lib/invite";
 
 export function LoginForm() {
   const auth = useAuth();
   const router = useRouter();
+  // After logging in, go back to where the user came from (e.g. an invite link).
+  const next = safeNext(useSearchParams()?.get("next"));
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,8 +19,8 @@ export function LoginForm() {
   const [confirmSent, setConfirmSent] = useState(false);
 
   useEffect(() => {
-    if (!auth.loading && auth.user) router.replace("/today");
-  }, [auth.loading, auth.user, router]);
+    if (!auth.loading && auth.user) router.replace(next);
+  }, [auth.loading, auth.user, router, next]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,11 +29,11 @@ export function LoginForm() {
     try {
       if (mode === "login") {
         await auth.signIn(email, password);
-        router.replace("/today");
-      } else if ((await auth.signUp(email, password)) === "confirm-email") {
+        router.replace(next);
+      } else if ((await auth.signUp(email, password, next)) === "confirm-email") {
         setConfirmSent(true);
       } else {
-        router.replace("/today");
+        router.replace(next);
       }
     } catch (err) {
       setError(err);
@@ -50,6 +53,11 @@ export function LoginForm() {
   const isLogin = mode === "login";
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      {next.startsWith("/join/") && (
+        <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-soft-foreground">
+          <span aria-hidden>👋 </span>A friend invited you. Log in or sign up to see what you share.
+        </p>
+      )}
       <Field
         label="Email"
         type="email"

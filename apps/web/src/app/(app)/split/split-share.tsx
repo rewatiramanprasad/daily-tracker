@@ -5,7 +5,11 @@ import { useState } from "react";
 import { Button, Card, ErrorMessage, SelectField } from "@/components/ui";
 import { EmptyState, Skeleton } from "@/components/states";
 import { formatMoney, monthLabel, monthRange } from "@/lib/format";
+import type { Schemas } from "@/lib/api/client";
+import { inviteMessage, inviteUrl } from "@/lib/invite";
 import {
+  useCreateInvite,
+  useDisconnectFriend,
   useFriends,
   useFriendStatement,
   useProfile,
@@ -13,6 +17,7 @@ import {
   useSettleUp,
 } from "@/lib/queries";
 import { shortDate, statementMessage, whatsappUrl } from "@/lib/split";
+import { upiUri } from "@/lib/upi";
 import { useToday } from "@/lib/use-today";
 
 type Period = "today" | "this-month" | "last-month";
@@ -81,7 +86,7 @@ function Share({ today }: { today: string }) {
           >
             {list.map((f) => (
               <option key={f.id} value={f.id}>
-                {Number(f.owes) > 0 ? `${f.name} · owes ${formatMoney(f.owes)}` : f.name}
+                {pickerLabel(f)}
               </option>
             ))}
           </SelectField>
@@ -107,11 +112,24 @@ function Share({ today }: { today: string }) {
         ) : (
           <section aria-labelledby="statement-title" className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 id="statement-title" className="font-bold">
+              <h2 id="statement-title" className="flex items-center gap-2 font-bold">
                 {statement.data.friend.name}
+                {statement.data.linked && (
+                  <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-soft-foreground">
+                    ✓ Connected
+                  </span>
+                )}
               </h2>
               <span className="text-sm text-muted-foreground">{label}</span>
             </div>
+            {friend && (
+              <Connection
+                key={friend.id}
+                friend={friend}
+                linked={statement.data.linked}
+                myName={me.data?.display_name ?? null}
+              />
+            )}
             {statement.data.items.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Nothing to share for this period.
@@ -119,11 +137,16 @@ function Share({ today }: { today: string }) {
             ) : (
               <>
                 <ul
-                  aria-label={`What ${statement.data.friend.name} owes`}
+                  aria-label={
+                    statement.data.linked
+                      ? `Between you and ${statement.data.friend.name}`
+                      : `What ${statement.data.friend.name} owes`
+                  }
                   className="flex flex-col divide-y divide-border"
                 >
                   {statement.data.items.map((i) => {
                     const what = `${shortDate(i.spent_on)} ${i.category}`;
+                    const mine = i.direction === "i_owe";
                     return (
                       <li
                         key={i.split_id}
@@ -132,6 +155,8 @@ function Share({ today }: { today: string }) {
                         <div className={i.paid ? "text-muted-foreground" : undefined}>
                           <p className="font-medium">{i.category}</p>
                           <p className="text-muted-foreground">
+                            {statement.data.linked &&
+                              (mine ? "You owe · " : `${statement.data.friend.name} owes · `)}
                             {shortDate(i.spent_on)}
                             {i.note ? ` · ${i.note}` : ""}
                           </p>
@@ -146,15 +171,18 @@ function Share({ today }: { today: string }) {
                               <span className="block text-xs font-medium text-success">Paid ✓</span>
                             )}
                           </p>
-                          <Button
-                            variant="ghost"
-                            className="border border-border px-2 text-xs"
-                            aria-label={`Mark ${what} as ${i.paid ? "not paid" : "paid"}`}
-                            disabled={busy}
-                            onClick={() => setPaid.mutate({ splitId: i.split_id, paid: !i.paid })}
-                          >
-                            {i.paid ? "Undo" : "Paid"}
-                          </Button>
+                          {/* Only whoever paid can mark a share paid back. */}
+                          {!mine && (
+                            <Button
+                              variant="ghost"
+                              className="border border-border px-2 text-xs"
+                              aria-label={`Mark ${what} as ${i.paid ? "not paid" : "paid"}`}
+                              disabled={busy}
+                              onClick={() => setPaid.mutate({ splitId: i.split_id, paid: !i.paid })}
+                            >
+                              {i.paid ? "Undo" : "Paid"}
+                            </Button>
+                          )}
                         </div>
                       </li>
                     );
@@ -171,11 +199,14 @@ function Share({ today }: { today: string }) {
                     {formatMoney(statement.data.total_share)}
                   </p>
                 </div>
+                {statement.data.linked && <Balance statement={statement.data} />}
                 <ErrorMessage error={setPaid.error ?? settle.error} />
                 {Number(statement.data.total_share) === 0 ? (
+                  Number(statement.data.i_owe) === 0 && (
                   <p className="text-sm font-medium text-success">
                     <span aria-hidden>🎉 </span>All paid up for this period.
                   </p>
+                  )
                 ) : (
                   <>
                     <a
@@ -218,6 +249,133 @@ function Share({ today }: { today: string }) {
           </section>
         )}
       </Card>
+    </div>
+  );
+}
+
+type Friend = Schemas["FriendSummary"];
+
+/** "Rahul · owes ₹190.00", or for a connected friend the balance either way. */
+function pickerLabel(f: Friend): string {
+  const net = Number(f.owes) - Number(f.i_owe ?? 0);
+  if (net > 0) return `${f.name} · owes ${formatMoney(net)}`;
+  if (net < 0) return `${f.name} · you owe ${formatMoney(-net)}`;
+  return f.name;
+}
+
+/** Who owes whom overall for this period, and a one-tap UPI payment when it's you. */
+function Balance({ statement: s }: { statement: Schemas["FriendStatement"] }) {
+  const net = Number(s.net);
+  const name = s.friend.name;
+  const pay = s.pay_to;
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-muted px-4 py-3">
+      <p className="font-semibold">
+        {net > 0
+          ? `${name} owes you ${formatMoney(net)} overall`
+          : net < 0
+            ? `You owe ${name} ${formatMoney(-net)} overall`
+            : "You're all square 🤝"}
+      </p>
+      {net < 0 && pay?.upi_id && (
+        <a
+          href={upiUri({ pa: pay.upi_id, pn: pay.name, am: String(-net), tn: "Daily Tracker" })}
+          aria-label={`Pay ${name} ${formatMoney(-net)} by UPI`}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-money px-4 font-semibold text-white hover:bg-money/90"
+        >
+          <span aria-hidden>💸</span>
+          Pay by UPI
+        </a>
+      )}
+      {net < 0 && !pay?.upi_id && pay?.upi_mobile && (
+        <p className="text-sm text-muted-foreground">
+          Pay {name} on GPay / PhonePe / Paytm: {pay.upi_mobile}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Invite a friend to the app, or disconnect one who joined. */
+function Connection({
+  friend,
+  linked,
+  myName,
+}: {
+  friend: Friend;
+  linked: boolean;
+  myName: string | null;
+}) {
+  const create = useCreateInvite();
+  const disconnect = useDisconnectFriend();
+  const [confirming, setConfirming] = useState(false);
+
+  if (linked) {
+    return confirming ? (
+      <div className="flex flex-col gap-2 rounded-2xl border border-border p-3 text-sm">
+        <p>
+          Stop sharing splits with {friend.name}? You both keep your own history.
+        </p>
+        <div className="flex gap-2">
+          <Button
+            variant="danger"
+            disabled={disconnect.isPending}
+            onClick={() => disconnect.mutate(friend.id, { onSuccess: () => setConfirming(false) })}
+          >
+            Yes, disconnect
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirming(false)}>
+            Cancel
+          </Button>
+        </div>
+        <ErrorMessage error={disconnect.error} />
+      </div>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        aria-label={`Disconnect ${friend.name}`}
+        className="w-fit text-xs font-medium text-muted-foreground underline"
+      >
+        Disconnect
+      </button>
+    );
+  }
+
+  if (create.data) {
+    const url = inviteUrl(window.location.origin, create.data.token);
+    return (
+      <div className="flex flex-col gap-2 rounded-2xl bg-primary-soft p-3 text-sm text-primary-soft-foreground">
+        <p>
+          Invite ready. It works once, for 14 days. When {friend.name} accepts, you&apos;ll both
+          see the splits between you.
+        </p>
+        <a
+          href={whatsappUrl(inviteMessage(friend.name, myName, friend.owes, url))}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Send invite on WhatsApp"
+          className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          <span aria-hidden>💬</span>
+          Send invite on WhatsApp
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        variant="ghost"
+        className="w-fit border border-border text-sm"
+        disabled={create.isPending}
+        aria-label={`Invite ${friend.name} to the app`}
+        onClick={() => create.mutate(friend.id)}
+      >
+        <span aria-hidden>📨</span> Invite {friend.name} to see this
+      </Button>
+      <ErrorMessage error={create.error} />
     </div>
   );
 }

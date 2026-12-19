@@ -26,6 +26,7 @@ function statement(f = FRIENDS[1]): Schemas["FriendStatement"] {
         total: "300.00",
         share: "150.00",
         paid: false,
+        direction: "they_owe",
       },
       {
         split_id: "s-2",
@@ -36,10 +37,15 @@ function statement(f = FRIENDS[1]): Schemas["FriendStatement"] {
         total: "80.00",
         share: "40.00",
         paid: false,
+        direction: "they_owe",
       },
     ],
     total_share: "190.00",
     total_paid: "0.00",
+    i_owe: "0.00",
+    net: "190.00",
+    linked: false,
+    pay_to: null,
   };
 }
 
@@ -221,5 +227,104 @@ describe("Split & share: getting paid back", () => {
     renderWithProviders(<SplitShare today={TODAY} />);
     const hint = await screen.findByText(/add your upi id/i);
     expect(hint.closest("p")!.querySelector("a")).toHaveAttribute("href", "/settings");
+  });
+});
+
+describe("Split & share: friends who joined", () => {
+  const ADARSH = { id: "f-3", name: "Adarsh", owes: "600.00", i_owe: "200.00", linked: false };
+
+  function mockLinked(linked: boolean) {
+    const asked: string[] = [];
+    const s = statement({ ...ADARSH, owes: "600.00" });
+    server.use(
+      http.get(`${API}/v1/me`, () => HttpResponse.json(profile({ display_name: "Raman" }))),
+      http.get(`${API}/v1/friends`, () => HttpResponse.json([{ ...ADARSH, linked }])),
+      http.get(`${API}/v1/friends/:id/statement`, () =>
+        HttpResponse.json({
+          ...s,
+          items: [
+            { ...s.items[0], share: "600.00", total: "1200.00" },
+            ...(linked
+              ? [{ ...s.items[1], split_id: "s-9", share: "200.00", total: "400.00", direction: "i_owe" }]
+              : []),
+          ],
+          total_share: "600.00",
+          i_owe: linked ? "200.00" : "0.00",
+          net: linked ? "400.00" : "600.00",
+          linked,
+          pay_to: linked ? { name: "Adarsh", upi_id: "adarsh@okicici", upi_mobile: null } : null,
+        }),
+      ),
+      http.post(`${API}/v1/friends/:id/invite`, ({ params }) => {
+        asked.push(`invite ${params.id}`);
+        return HttpResponse.json({ token: "tok_abc", expires_at: "2027-01-02T00:00:00Z" }, { status: 201 });
+      }),
+      http.delete(`${API}/v1/friends/:id/link`, ({ params }) => {
+        asked.push(`unlink ${params.id}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    return asked;
+  }
+
+  it("invites a friend who hasn't joined yet, by WhatsApp", async () => {
+    const asked = mockLinked(false);
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /invite adarsh to the app/i }));
+    await waitFor(() => expect(asked).toContain("invite f-3"));
+    const link = await screen.findByRole("link", { name: /send invite on whatsapp/i });
+    const text = decodeURIComponent(link.getAttribute("href")!.split("text=")[1]);
+    expect(text).toContain(`${window.location.origin}/join/tok_abc`);
+    expect(text).toContain("you owe ₹600.00 so far");
+    expect(text).toContain("— Raman");
+  });
+
+  it("shows a connected friend's splits both ways with the net balance", async () => {
+    mockLinked(true);
+    renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByText(/connected/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /invite adarsh/i })).not.toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: /between you and adarsh/i });
+    const [theyOwe, iOwe] = within(list).getAllByRole("listitem");
+    expect(theyOwe).toHaveTextContent(/adarsh owes/i);
+    expect(iOwe).toHaveTextContent(/you owe/i);
+    // Only the person who paid can mark a share paid.
+    expect(within(iOwe).queryByRole("button", { name: /paid/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/adarsh owes you ₹400.00 overall/i)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /adarsh · owes ₹400.00/i })).toBeInTheDocument();
+  });
+
+  it("offers UPI to pay a connected friend back when you owe them", async () => {
+    server.use(
+      http.get(`${API}/v1/me`, () => HttpResponse.json(profile())),
+      http.get(`${API}/v1/friends`, () =>
+        HttpResponse.json([{ id: "f-r", name: "Raman", owes: "0.00", i_owe: "600.00", linked: true }]),
+      ),
+      http.get(`${API}/v1/friends/:id/statement`, () =>
+        HttpResponse.json({
+          ...statement({ id: "f-r", name: "Raman", owes: "0.00" }),
+          items: [{ ...statement().items[0], share: "600.00", direction: "i_owe" }],
+          total_share: "0.00",
+          i_owe: "600.00",
+          net: "-600.00",
+          linked: true,
+          pay_to: { name: "Raman", upi_id: "raman@okaxis", upi_mobile: null },
+        }),
+      ),
+    );
+    renderWithProviders(<SplitShare today={TODAY} />);
+    expect(await screen.findByText(/you owe raman ₹600.00 overall/i)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /raman · you owe ₹600.00/i })).toBeInTheDocument();
+    const pay = screen.getByRole("link", { name: /pay raman ₹600.00 by upi/i });
+    expect(pay.getAttribute("href")).toBe("upi://pay?pa=raman%40okaxis&pn=Raman&am=600.00&cu=INR&tn=Daily%20Tracker");
+    expect(screen.queryByRole("link", { name: /whatsapp/i })).not.toBeInTheDocument();
+  });
+
+  it("can disconnect a friend", async () => {
+    const asked = mockLinked(true);
+    const { user } = renderWithProviders(<SplitShare today={TODAY} />);
+    await user.click(await screen.findByRole("button", { name: /disconnect adarsh/i }));
+    await user.click(await screen.findByRole("button", { name: /yes, disconnect/i }));
+    await waitFor(() => expect(asked).toContain("unlink f-3"));
   });
 });
