@@ -45,6 +45,7 @@ log = logging.getLogger(__name__)
 
 ZERO = Decimal("0.00")
 INVITE_DAYS = 14
+ALL_TIME = (date(2000, 1, 1), date(2100, 1, 1))
 FromDate = Annotated[date, Query(alias="from")]
 ToDate = Annotated[date, Query(alias="to")]
 
@@ -206,16 +207,6 @@ async def _statement(
         return sum((i.share for i in items if i.direction == direction and not i.paid), ZERO)
 
     total_share, i_owe = unpaid("they_owe"), unpaid("i_owe")
-    claim = None
-    open_claims = [i for i in items if i.claimed]
-    if open_claims:
-        theirs_c = sum((i.share for i in open_claims if i.direction == "they_owe"), ZERO)
-        mine_c = sum((i.share for i in open_claims if i.direction == "i_owe"), ZERO)
-        claim = Claim(
-            amount=abs(theirs_c - mine_c),
-            utr=await _claim_utr(session, [i.split_id for i in open_claims]),
-            by="them" if theirs_c > mine_c else "me",
-        )
     return FriendStatement(
         friend=FriendOut(id=friend.id, name=friend.name),
         items=items,
@@ -225,7 +216,7 @@ async def _statement(
         net=total_share - i_owe,
         linked=friend.linked_user_id is not None,
         pay_to=pay_to,
-        claim=claim,
+        claim=await _claim_for(session, user_id, friend),
     )
 
 
@@ -376,6 +367,14 @@ async def accept_invite(token: str, body: AcceptIn, session: SessionDep, user: C
         raise HTTPException(status.HTTP_409_CONFLICT, "This is your own invite")
     await get_or_create_profile(session, user)
     inviter = await session.get(Profile, theirs.user_id)
+    twin = (
+        await session.exec(
+            select(Friend).where(Friend.user_id == theirs.user_id, Friend.linked_user_id == user.id)
+        )
+    ).first()
+    if twin:
+        # Two of their friends pointing at you would count every split you add twice.
+        raise HTTPException(status.HTTP_409_CONFLICT, f"You're already connected as “{twin.name}”")
 
     if body.friend_id:
         mine = await _owned_friend(session, user.id, body.friend_id)
@@ -411,6 +410,12 @@ async def disconnect(friend_id: uuid.UUID, session: SessionDep, user: CurrentUse
     """Stop sharing splits with a connected friend. Both keep their own history."""
     mine = await _owned_friend(session, user.id, friend_id)
     other = mine.linked_user_id
+    if other:
+        # An "I've paid" can't be confirmed once you're apart, so drop any that are waiting.
+        they_owe, i_owe = await _between(session, user.id, mine, *ALL_TIME)
+        for split in they_owe + i_owe:
+            split.claimed_at = split.claim_utr = None
+            session.add(split)
     mine.linked_user_id = None
     session.add(mine)
     if other:
@@ -426,15 +431,6 @@ async def disconnect(friend_id: uuid.UUID, session: SessionDep, user: CurrentUse
 
 
 # ---------- "I've paid": the friend who owes says so, the one who was paid confirms ----------
-
-
-async def _claim_utr(session: SessionDep, split_ids: list[uuid.UUID]) -> str | None:
-    rows = await session.exec(
-        select(ExpenseSplit.claim_utr).where(
-            col(ExpenseSplit.id).in_(split_ids), col(ExpenseSplit.claim_utr).is_not(None)
-        )
-    )
-    return rows.first()
 
 
 async def _between(
@@ -457,6 +453,23 @@ async def _between(
         if not s.paid_at
     ]
     return they_owe, i_owe
+
+
+async def _claim_for(session: SessionDep, me: uuid.UUID, friend: Friend) -> Claim | None:
+    """An "I've paid" waiting between you, whatever period you're looking at."""
+    if not friend.linked_user_id:
+        return None
+    they_owe, i_owe = await _between(session, me, friend, *ALL_TIME)
+    theirs_c = sum((s.amount for s in they_owe if s.claimed_at), ZERO)
+    mine_c = sum((s.amount for s in i_owe if s.claimed_at), ZERO)
+    claimed = [s for s in they_owe + i_owe if s.claimed_at]
+    if not claimed or theirs_c == mine_c:
+        return None
+    return Claim(
+        amount=abs(theirs_c - mine_c),
+        utr=next((s.claim_utr for s in claimed if s.claim_utr), None),
+        by="them" if theirs_c > mine_c else "me",
+    )
 
 
 async def _notify(session: SessionDep, send, user_id: uuid.UUID, payload: dict) -> None:
@@ -526,8 +539,7 @@ async def _open_claim(
     session: SessionDep, me: uuid.UUID, friend: Friend
 ) -> tuple[list[ExpenseSplit], Decimal]:
     """Claimed shares between you and this friend, when they're the one who claimed."""
-    far = date(2000, 1, 1), date(2100, 1, 1)
-    they_owe, i_owe = await _between(session, me, friend, *far)
+    they_owe, i_owe = await _between(session, me, friend, *ALL_TIME)
     claimed = [s for s in they_owe + i_owe if s.claimed_at]
     amount = sum((s.amount for s in they_owe if s.claimed_at), ZERO) - sum(
         (s.amount for s in i_owe if s.claimed_at), ZERO

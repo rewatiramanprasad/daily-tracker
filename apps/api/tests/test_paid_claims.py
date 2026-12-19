@@ -254,3 +254,49 @@ async def test_a_push_failure_never_blocks_the_claim(client_b, connected, _app):
     res = await claim(client_b, "Raman")
     assert res.status_code == 200
     assert res.json()["claim"]["by"] == "me"
+
+
+# ---------- QA findings ----------
+
+
+async def test_disconnecting_clears_waiting_claims(client, client_b, connected):
+    await claim(client_b, "Raman")
+    raman = await friend(client_b, "Raman")
+    await client_b.delete(f"/v1/friends/{raman['id']}/link")
+    s = await statement(client, "Adarsh")
+    assert s["claim"] is None
+    assert not any(i["claimed"] for i in s["items"])
+    assert (await friend(client, "Adarsh"))["claim_pending"] is False
+
+
+async def test_the_payer_sees_a_claim_from_another_month(client, client_b, connected):
+    await split(client, "Adarsh", "300", "100", on="2026-11-20")
+    f = await friend(client_b, "Raman")
+    res = await client_b.post(
+        f"/v1/friends/{f['id']}/claim", params={"from": "2026-11-01", "to": "2026-11-30"}, json={}
+    )
+    assert res.json()["claim"]["amount"] == "100.00"
+    s = await statement(client, "Adarsh")  # Raman looks at December
+    assert s["claim"] == {"amount": "100.00", "utr": None, "by": "them"}
+
+
+async def test_money_received_matches_a_net_claim(client, client_b, connected):
+    await split(client_b, "Raman", "400", "200")  # net: Adarsh owes 400
+    await claim(client_b, "Raman")
+    out = await received(client, money_in("r1", "Adarsh", "400.00"))
+    assert [(m["kind"], m["amount"]) for m in out] == [("claim", "400.00")]
+
+
+async def test_a_payer_without_a_name_matches_nobody(client, sent):
+    await split(client, "Rahul", "300", "150")
+    assert await received(client, money_in("r1", "...", "150.00")) == []
+
+
+async def test_one_person_cannot_be_connected_to_two_of_your_friends(client, client_b, connected):
+    await split(client, "Adarsh Raj", "100", "50")
+    twin = await friend(client, "Adarsh Raj")
+    token = (await client.post(f"/v1/friends/{twin['id']}/invite")).json()["token"]
+    res = await client_b.post(f"/v1/invites/{token}/accept", json={})
+    assert res.status_code == 409
+    assert "already connected" in res.json()["detail"].lower()
+    assert (await friend(client, "Adarsh Raj"))["linked"] is False
