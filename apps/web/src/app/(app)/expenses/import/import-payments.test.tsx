@@ -1,11 +1,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CATEGORIES } from "@/test/fixtures";
 import { renderWithProviders } from "@/test/render";
 import { router } from "@/test/router";
 import { API, server } from "@/test/server";
 import { ImportPayments } from "./import-payments";
+
+// pdf.js needs a real browser; the statement's text lines are what matter here.
+const pdfText = vi.hoisted(() => ({ lines: [] as string[] }));
+vi.mock("@/lib/pdf-lines", () => ({ pdfLines: async () => pdfText.lines }));
 
 const CSV = [
   "Date,Payee,Amount,Type",
@@ -163,6 +167,44 @@ describe("ImportPayments", () => {
     await user.click(screen.getByRole("button", { name: /mark raman's ₹500.00 as paid/i }));
     await waitFor(() => expect(calls.settled).toEqual(["f-raman 2000-01-01..2026-12-10"]));
     expect(await screen.findByText(/marked paid ✓/i)).toBeInTheDocument();
+  });
+
+  it("reads a GPay statement PDF and checks it against the statement's totals", async () => {
+    mockApi();
+    pdfText.lines = [
+      "Transaction statement period  Sent  Received",
+      "01 November 2026 - 30 November 2026  ₹505  ₹500",
+      "14 Dec, 2026  Paid to Swiggy  ₹420",
+      "01:05 PM  UPI Transaction ID: 111111111111",
+      "12 Dec, 2026  Paid to Rapido  ₹85",
+      "09:00 AM  UPI Transaction ID: 222222222222",
+      "10 Dec, 2026  Received from Raman  ₹500",
+      "10:00 AM  UPI Transaction ID: 333333333333",
+    ];
+    const { user } = renderWithProviders(<ImportPayments />);
+    await user.upload(
+      screen.getByLabelText(/choose your export file/i),
+      new File(["%PDF-1.5"], "gpay_statement.pdf", { type: "application/pdf" }),
+    );
+    expect(await screen.findByText(/2 payments to review/i)).toBeInTheDocument();
+    expect(screen.getByText(/matches the statement: ₹505.00 sent/i)).toBeInTheDocument();
+    expect(await screen.findByText(/raman paid you ₹500.00/i)).toBeInTheDocument();
+  });
+
+  it("warns when the PDF totals don't add up", async () => {
+    mockApi();
+    pdfText.lines = [
+      "Transaction statement period  Sent  Received",
+      "01 November 2026 - 30 November 2026  ₹999  ₹0",
+      "14 Dec, 2026  Paid to Swiggy  ₹420",
+      "01:05 PM  UPI Transaction ID: 111111111111",
+    ];
+    const { user } = renderWithProviders(<ImportPayments />);
+    await user.upload(
+      screen.getByLabelText(/choose your export file/i),
+      new File(["%PDF-1.5"], "gpay_statement.pdf", { type: "application/pdf" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/read ₹420.00 of ₹999.00 sent/i);
   });
 
   it("explains a file it cannot read", async () => {

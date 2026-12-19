@@ -9,7 +9,7 @@ import { useNotify } from "@/components/toast";
 import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { formatMoney, friendlyDate } from "@/lib/format";
-import { readPaymentsFile, type FilePayment } from "@/lib/payments-file";
+import { readPaymentsUpload, type FilePayment, type StatementCheck } from "@/lib/payments-file";
 import {
   useCategories,
   useImportPayments,
@@ -57,6 +57,7 @@ function Importer({ today }: { today: string }) {
   const suggest = useSuggestImports();
   const matchReceived = useMatchReceived();
   const [repaid, setRepaid] = useState<Schemas["ReceivedMatch"][]>([]);
+  const [check, setCheck] = useState<StatementCheck | null>(null);
   const save = useImportPayments();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -68,9 +69,11 @@ function Importer({ today }: { today: string }) {
     setError(null);
     setRows(null);
     setRepaid([]);
+    setCheck(null);
     setReading(true);
     try {
-      const { payments, received, skipped } = readPaymentsFile(file.name, await file.text());
+      const { payments, received, skipped, check: totals } = await readPaymentsUpload(file);
+      setCheck(totals ?? null);
       for (const part of chunks(received)) {
         const found = await matchReceived.mutateAsync(
           part.map(({ ref, payee, amount, date }) => ({ ref, payer: payee, amount, date })),
@@ -160,18 +163,20 @@ function Importer({ today }: { today: string }) {
         <CardHeader title="Choose your file" icon={<UploadIcon />} tone="money" />
         <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>
-            Open <span className="font-medium text-foreground">takeout.google.com</span>, click{" "}
-            <em>Deselect all</em>, tick <em>Google Pay</em> and export.
+            <span className="font-medium text-foreground">Easiest:</span> in the GPay app, tap your
+            photo → <em>Statements</em>, pick a month and download the PDF.
           </li>
           <li>
-            Unzip the download and pick <span className="font-medium text-foreground">My Activity.html</span> from
-            the Google Pay folder. A bank statement CSV works too.
+            Or Google Takeout: 
+<span className="font-medium text-foreground">takeout.google.com</span> → only{" "}
+            <em>Google Pay</em> → <span className="font-medium text-foreground">My Activity.html</span>.
+            A bank statement CSV works too.
           </li>
         </ol>
         <label className="flex min-h-12 w-fit cursor-pointer items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40">
           <input
             type="file"
-            accept=".html,.htm,.csv,text/html,text/csv"
+            accept=".pdf,.html,.htm,.csv,application/pdf,text/html,text/csv"
             aria-label="Choose your export file"
             className="sr-only"
             onChange={(e) => {
@@ -186,6 +191,7 @@ function Importer({ today }: { today: string }) {
         </p>
         <div className="mt-3">
           <ErrorMessage error={error ?? suggest.error ?? matchReceived.error} />
+          {check && <CheckLine check={check} />}
         </div>
       </Card>
 
@@ -342,5 +348,24 @@ function RepaidRow({ match: m }: { match: Schemas["ReceivedMatch"] }) {
       )}
       <ErrorMessage error={mark.error} />
     </li>
+  );
+}
+
+/** The statement prints its own totals; reading them back proves nothing was missed. */
+function CheckLine({ check }: { check: StatementCheck }) {
+  const ok = check.sent.expected === check.sent.read && check.received.expected === check.received.read;
+  if (ok) {
+    return (
+      <p className="text-sm font-medium text-success">
+        ✓ Matches the statement: {formatMoney(check.sent.read)} sent, {formatMoney(check.received.read)} received.
+      </p>
+    );
+  }
+  return (
+    <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-soft-foreground">
+      Read {formatMoney(check.sent.read)} of {formatMoney(check.sent.expected)} sent and{" "}
+      {formatMoney(check.received.read)} of {formatMoney(check.received.expected)} received. Some rows
+      may be missing; check the list before importing.
+    </p>
   );
 }
