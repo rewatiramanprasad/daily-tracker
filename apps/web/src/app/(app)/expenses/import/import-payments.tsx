@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { UploadIcon } from "@/components/icons";
 import { NO_SPLIT, SplitSection, sharesFor, type SplitState } from "@/components/split-section";
+import { Skeleton } from "@/components/states";
 import { useNotify } from "@/components/toast";
 import { Button, Card, CardHeader, ErrorMessage, Field, SelectField } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { formatMoney, friendlyDate, toISODate } from "@/lib/format";
+import { formatMoney, friendlyDate } from "@/lib/format";
 import { readPaymentsFile, type FilePayment } from "@/lib/payments-file";
 import { useCategories, useImportPayments, useSuggestImports } from "@/lib/queries";
+import { useToday } from "@/lib/use-today";
 
 /** The API takes at most 300 payments per call. */
 const BATCH = 300;
@@ -34,8 +36,15 @@ function chunks<T>(items: T[]): T[][] {
   return out;
 }
 
+/** Waits for the browser's date (see useToday), then renders the page. */
+export function ImportPayments({ today: override }: { today?: string }) {
+  const today = useToday(override);
+  if (!today) return <Skeleton />;
+  return <Importer today={today} />;
+}
+
 /** Upload a GPay / bank export, check each payment's category, note and split, then add them. */
-export function ImportPayments() {
+function Importer({ today }: { today: string }) {
   const router = useRouter();
   const notify = useNotify();
   const categories = useCategories();
@@ -45,7 +54,6 @@ export function ImportPayments() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [reading, setReading] = useState(false);
-  const today = toISODate();
 
   async function onFile(file: File | undefined) {
     if (!file) return;
